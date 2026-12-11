@@ -43,7 +43,7 @@ export default function NbaPage() {
   )
 }
 
-function useSnapshot<T>(kind: 'scoreboard' | 'standings') {
+export function useSnapshot<T>(kind: 'scoreboard' | 'standings') {
   const [data, setData] = useState<T | null>(null)
   const [updated, setUpdated] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
