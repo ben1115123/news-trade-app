@@ -12,7 +12,7 @@ const go = (tab: string) => () => {
   window.scrollTo({ top: 0 })
 }
 
-const NEWS_COLS = 'id,category,source,title,url,summary,image_url,tags,published_at'
+const NEWS_COLS = 'id,category,source,title,url,summary,image_url,tags,published_at,also_sources'
 
 type Attention = { key: string; level: 'warn' | 'crit' | 'info'; text: string; sub?: string; href?: string; tab?: string }
 
@@ -28,7 +28,7 @@ export default function TodayPage() {
   useEffect(() => {
     const since = new Date(Date.now() - 48 * 3600_000).toISOString()
     supabase
-      .from('news_items')
+      .from('news_feed')
       .select(NEWS_COLS)
       .eq('category', 'cyber')
       .neq('source', 'CISA KEV')
@@ -36,7 +36,7 @@ export default function TodayPage() {
       .limit(4)
       .then(({ data }) => setCyber((data as NewsItem[]) ?? []))
     supabase
-      .from('news_items')
+      .from('news_feed')
       .select(NEWS_COLS)
       .eq('category', 'cyber')
       .or('tags.cs.{kev},tags.cs.{vendor}')
@@ -45,7 +45,7 @@ export default function TodayPage() {
       .limit(3)
       .then(({ data }) => setCyberHot((data as NewsItem[]) ?? []))
     supabase
-      .from('news_items')
+      .from('news_feed')
       .select(NEWS_COLS)
       .eq('category', 'nba')
       .overlaps('tags', ['trade', 'injury', 'milestone'])
@@ -137,7 +137,7 @@ export default function TodayPage() {
             <li key={n.id}>
               <a href={n.url} target="_blank" rel="noopener noreferrer">
                 <span className="mini-title">{n.title}</span>
-                <span className="mini-sub">{n.source} · {ago(n.published_at, now)}</span>
+                <span className="mini-sub">{n.source}{n.also_sources?.length ? ` +${new Set(n.also_sources).size}` : ''} · {ago(n.published_at, now)}</span>
               </a>
             </li>
           ))}
@@ -171,7 +171,7 @@ export default function TodayPage() {
                   ))}{' '}
                   {n.title}
                 </span>
-                <span className="mini-sub">{n.source} · {ago(n.published_at, now)}</span>
+                <span className="mini-sub">{n.source}{n.also_sources?.length ? ` +${new Set(n.also_sources).size}` : ''} · {ago(n.published_at, now)}</span>
               </a>
             </li>
           ))}

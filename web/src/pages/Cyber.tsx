@@ -4,11 +4,14 @@ const FILTERS = [
   { id: 'exploited', label: 'Exploited' },
   { id: 'kev', label: 'CISA KEV' },
   { id: 'zero-day', label: 'Zero-day' },
+  { id: 'vuln', label: 'Vulns' },
   { id: 'ransomware', label: 'Ransomware' },
   { id: 'breach', label: 'Breaches' },
   { id: 'vendor', label: 'WithSecure · PAN · Proofpoint' },
   { id: 'malware', label: 'Malware' },
   { id: 'apt', label: 'APT' },
+  { id: 'legal', label: 'Arrests & law' },
+  { id: 'ai', label: 'AI' },
 ]
 
 export default function CyberPage() {

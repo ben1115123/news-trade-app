@@ -7,11 +7,13 @@ import { useNow } from '../lib/useNow'
 
 const FILTERS = [
   { id: 'trade', label: 'Trades' },
-  { id: 'injury', label: 'Injuries' },
+  { id: 'injury', label: 'Injuries & returns' },
+  { id: 'result', label: 'Results' },
   { id: 'milestone', label: 'Career highs & records' },
   { id: 'streak', label: 'Streaks' },
-  { id: 'signing', label: 'Signings' },
   { id: 'rumor', label: 'Rumors' },
+  { id: 'signing', label: 'Signings' },
+  { id: 'league', label: 'League & off-court' },
 ]
 
 type View = 'news' | 'scores' | 'standings'

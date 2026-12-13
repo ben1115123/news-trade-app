@@ -1,5 +1,7 @@
 // Pulls cybersecurity and NBA news into public.news_items.
 // Scheduled by pg_cron every 30 minutes (see migrations). Safe to call by hand.
+// Tagging, noise filtering and duplicate merging happen in the database
+// (private.news_tag_rules / news_noise_rules + the news_items insert trigger).
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { XMLParser } from "npm:fast-xml-parser@4.5.1";
 
@@ -15,45 +17,18 @@ type Item = {
   published_at: string;
 };
 
-const RSS_FEEDS: { category: Category; source: string; url: string }[] = [
-  { category: "cyber", source: "The Hacker News", url: "https://feeds.feedburner.com/TheHackersNews" },
-  { category: "cyber", source: "BleepingComputer", url: "https://www.bleepingcomputer.com/feed/" },
-  { category: "cyber", source: "Krebs on Security", url: "https://krebsonsecurity.com/feed/" },
-  { category: "cyber", source: "SecurityWeek", url: "https://www.securityweek.com/feed/" },
-  { category: "nba", source: "CBS Sports", url: "https://www.cbssports.com/rss/headlines/nba/" },
-  { category: "nba", source: "Yahoo Sports", url: "https://sports.yahoo.com/nba/rss/" },
-  { category: "nba", source: "HoopsHype", url: "https://hoopshype.com/feed/" },
+const RSS_FEEDS: { category: Category; source: string; url: string; max: number }[] = [
+  { category: "cyber", source: "The Hacker News", url: "https://feeds.feedburner.com/TheHackersNews", max: 40 },
+  { category: "cyber", source: "BleepingComputer", url: "https://www.bleepingcomputer.com/feed/", max: 40 },
+  { category: "cyber", source: "Krebs on Security", url: "https://krebsonsecurity.com/feed/", max: 40 },
+  { category: "cyber", source: "SecurityWeek", url: "https://www.securityweek.com/feed/", max: 40 },
+  { category: "nba", source: "CBS Sports", url: "https://www.cbssports.com/rss/headlines/nba/", max: 40 },
+  { category: "nba", source: "Yahoo Sports", url: "https://sports.yahoo.com/nba/rss/", max: 15 }, // high volume, mostly team blogs
 ];
 
 const ESPN_NBA_NEWS = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=50";
 const CISA_KEV = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
 
-const TAG_RULES: Record<Category, [string, RegExp][]> = {
-  cyber: [
-    ["zero-day", /\b(zero[- ]day|0[- ]day)\b/i],
-    ["ransomware", /ransomware/i],
-    ["breach", /\b(breach|leak(ed)?|stolen data|data theft|exposed)\b/i],
-    ["cve", /\bCVE-\d{4}-\d{4,}\b/i],
-    ["exploited", /\b(actively exploited|exploited in the wild|under attack|KEV)\b/i],
-    ["malware", /\b(malware|botnet|trojan|stealer|backdoor|rat)\b/i],
-    ["phishing", /\b(phishing|smishing|bec|business email compromise)\b/i],
-    ["apt", /\b(APT\d*|nation[- ]state|state[- ]sponsored|threat actor)\b/i],
-    ["patch", /\b(patch(es|ed)?|security update|fixes)\b/i],
-    ["vendor", /\b(withsecure|f-secure|palo alto|pan-os|globalprotect|cortex|prisma|proofpoint)\b/i],
-  ],
-  nba: [
-    ["trade", /\b(trade[sd]?|trading|acquir(e|es|ed)|deal sends|swap)\b/i],
-    ["injury", /\b(injur(y|ies|ed)|out (for|indefinitely)|sidelined|sprain|strain|torn|acl|mri|day-to-day|questionable|ruled out|surgery)\b/i],
-    ["milestone", /\b(career[- ]high|record|franchise[- ]best|triple[- ]double|50[- ]point|40[- ]point|milestone|all-time)\b/i],
-    ["signing", /\b(sign(s|ed|ing)?|extension|contract|waive[sd]?|buyout|free agen(t|cy))\b/i],
-    ["streak", /\b(win(ning)? streak|losing streak|skid|straight (wins|losses)|consecutive)\b/i],
-    ["rumor", /\b(rumor|reportedly|sources say|per sources|interest in|monitoring)\b/i],
-  ],
-};
-
-function tagsFor(category: Category, text: string): string[] {
-  return TAG_RULES[category].filter(([, re]) => re.test(text)).map(([t]) => t);
-}
 
 function stripHtml(s: unknown): string | null {
   if (typeof s !== "string" && typeof s !== "number") return null;
@@ -131,7 +106,7 @@ async function fromRss(feed: (typeof RSS_FEEDS)[number]): Promise<Item[]> {
   else if (doc?.["rdf:RDF"]?.item) raw = [].concat(doc["rdf:RDF"].item);
 
   const out: Item[] = [];
-  for (const it of raw.slice(0, 40)) {
+  for (const it of raw.slice(0, feed.max)) {
     const title = stripHtml(textOf(it.title));
     let link = textOf(it.link);
     if (!link && it.link && typeof it.link === "object") {
@@ -148,7 +123,7 @@ async function fromRss(feed: (typeof RSS_FEEDS)[number]): Promise<Item[]> {
       url: link.trim(),
       summary,
       image_url: imageFrom(it),
-      tags: tagsFor(feed.category, `${title} ${summary ?? ""}`),
+      tags: [],
       published_at: toIso(textOf(it.pubDate) || textOf(it.published) || textOf(it.updated) || textOf(it["dc:date"])),
     });
   }
@@ -172,7 +147,7 @@ async function fromEspn(): Promise<Item[]> {
       url,
       summary,
       image_url: a?.images?.[0]?.url ?? null,
-      tags: tagsFor("nba", `${title} ${summary ?? ""}`),
+      tags: [],
       published_at: toIso(a?.published),
     });
   }
@@ -192,7 +167,7 @@ async function fromKev(): Promise<Item[]> {
       `${v.shortDescription ?? ""} Action due ${v.dueDate}.` +
         (v.knownRansomwareCampaignUse === "Known" ? " Used in ransomware campaigns." : ""),
     );
-    const tags = ["kev", "exploited", "cve", ...tagsFor("cyber", `${title} ${summary ?? ""}`)];
+    const tags = ["kev", "exploited", "cve"];
     if (v.knownRansomwareCampaignUse === "Known") tags.push("ransomware");
     return {
       category: "cyber",
@@ -237,6 +212,7 @@ Deno.serve(async () => {
     }
   });
 
+  // Rows the database drops as noise come back as not inserted.
   let inserted = 0;
   if (rows.length) {
     const { data, error } = await supabase

@@ -76,6 +76,8 @@ export type NewsItem = {
   image_url: string | null
   tags: string[]
   published_at: string
+  also_sources?: string[]
+  also_urls?: string[]
 }
 
 export type NbaSide = {

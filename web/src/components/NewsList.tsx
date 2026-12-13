@@ -37,8 +37,8 @@ export default function NewsList({ category, filters }: Props) {
       setLoading(true)
       setError(null)
       let q = supabase
-        .from('news_items')
-        .select('id,category,source,title,url,summary,image_url,tags,published_at')
+        .from('news_feed')
+        .select('id,category,source,title,url,summary,image_url,tags,published_at,also_sources,also_urls')
         .eq('category', category)
         .order('published_at', { ascending: false })
         .range(offset, offset + PAGE - 1)
@@ -143,6 +143,11 @@ export default function NewsList({ category, filters }: Props) {
               </div>
               <h3 className="news-title">{it.title}</h3>
               {it.summary && <p className="news-summary">{it.summary}</p>}
+              {it.also_sources && it.also_sources.length > 0 && (
+                <div className="also">
+                  Also covered by {[...new Set(it.also_sources)].join(', ')}
+                </div>
+              )}
               {it.tags.length > 0 && (
                 <div className="news-tags">
                   {it.tags.map((t) => (
