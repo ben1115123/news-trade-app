@@ -1,30 +1,23 @@
 import { useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { Basketball } from '@phosphor-icons/react/dist/csr/Basketball'
+import { House } from '@phosphor-icons/react/dist/csr/House'
+import { Pulse } from '@phosphor-icons/react/dist/csr/Pulse'
+import { ShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck'
+import type { Icon } from '@phosphor-icons/react'
 import BotPage from './pages/Bot'
 import CyberPage from './pages/Cyber'
 import NbaPage from './pages/Nba'
 import TodayPage from './pages/Today'
+import { EASE, tick } from './components/motion'
 
 type Tab = 'today' | 'bot' | 'cyber' | 'nba'
 
-// Solid glyphs read better at tab-bar size on glass.
-const TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode }[] = [
-  { id: 'today', label: 'Home', icon: () => <path d="M3.5 11L12 3.5 20.5 11v9.5h-6v-6h-5v6h-6z" fill="currentColor" /> },
-  {
-    id: 'bot',
-    label: 'Bot',
-    icon: () => <path d="M2 12h4l3-8 4 16 3-8h6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />,
-  },
-  { id: 'cyber', label: 'Cyber', icon: () => <path d="M12 2.5l8 3v6.2c0 5.1-3.4 8.8-8 9.8-4.6-1-8-4.7-8-9.8V5.5z" fill="currentColor" /> },
-  {
-    id: 'nba',
-    label: 'NBA',
-    icon: () => (
-      <>
-        <circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth="2" />
-        <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" fill="none" stroke="currentColor" strokeWidth="2" />
-      </>
-    ),
-  },
+const TABS: { id: Tab; label: string; Icon: Icon }[] = [
+  { id: 'today', label: 'Home', Icon: House },
+  { id: 'bot', label: 'Bot', Icon: Pulse },
+  { id: 'cyber', label: 'Cyber', Icon: ShieldCheck },
+  { id: 'nba', label: 'NBA', Icon: Basketball },
 ]
 
 function readTab(): Tab {
@@ -42,6 +35,11 @@ export default function App() {
   }, [])
 
   const go = (t: Tab) => {
+    if (t === tab) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    tick()
     window.location.hash = '/' + t
     window.scrollTo({ top: 0 })
   }
@@ -50,25 +48,45 @@ export default function App() {
     <div className="shell">
       <div className="backdrop" aria-hidden="true" />
       <main className="page">
-        {tab === 'today' && <TodayPage />}
-        {tab === 'bot' && <BotPage />}
-        {tab === 'cyber' && <CyberPage />}
-        {tab === 'nba' && <NbaPage />}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, y: -6, filter: 'blur(4px)' }}
+            transition={{ duration: 0.26, ease: EASE }}
+          >
+            {tab === 'today' && <TodayPage />}
+            {tab === 'bot' && <BotPage />}
+            {tab === 'cyber' && <CyberPage />}
+            {tab === 'nba' && <NbaPage />}
+          </motion.div>
+        </AnimatePresence>
       </main>
       <nav className="tabbar" aria-label="Sections">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            className={'tab' + (tab === t.id ? ' tab--on' : '')}
-            onClick={() => go(t.id)}
-            aria-current={tab === t.id ? 'page' : undefined}
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              {t.icon(tab === t.id)}
-            </svg>
-            <span>{t.label}</span>
-          </button>
-        ))}
+        {TABS.map(({ id, label, Icon }) => {
+          const on = tab === id
+          return (
+            <motion.button
+              key={id}
+              className={'tab' + (on ? ' tab--on' : '')}
+              onClick={() => go(id)}
+              aria-current={on ? 'page' : undefined}
+              whileTap={{ scale: 0.9 }}
+              transition={{ type: 'spring', stiffness: 600, damping: 30 }}
+            >
+              {on && <motion.span layoutId="tab-pill" className="tab-pill" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />}
+              <motion.span
+                className="tab-icon"
+                animate={{ y: on ? -1 : 0, scale: on ? 1.08 : 1 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 26 }}
+              >
+                <Icon size={23} weight={on ? 'fill' : 'regular'} />
+              </motion.span>
+              <span className="tab-label">{label}</span>
+            </motion.button>
+          )
+        })}
       </nav>
     </div>
   )

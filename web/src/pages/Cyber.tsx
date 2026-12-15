@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { motion } from 'motion/react'
+import { CountUp, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 import GlassIcon, { type Tone } from '../components/GlassIcon'
 import { supabase } from '../supabase'
 import type { NewsItem } from '../types'
@@ -83,6 +85,7 @@ export default function CyberPage() {
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [newToday, setNewToday] = useState<number | null>(null)
   const [kev, setKev] = useState<Kev | null>(null)
+  const [kevLoaded, setKevLoaded] = useState(false)
   const [vendorKev, setVendorKev] = useState<Record<string, number>>({})
   const [filter, setFilter] = useState('all')
   const [items, setItems] = useState<NewsItem[]>([])
@@ -114,7 +117,10 @@ export default function CyberPage() {
       .limit(1)
       .then(async ({ data }) => {
         const it = (data?.[0] as NewsItem) ?? null
-        if (!it) return
+        if (!it) {
+          setKevLoaded(true)
+          return
+        }
         const k = parseKev(it)
         const { count } = await supabase
           .from('news_items')
@@ -123,6 +129,7 @@ export default function CyberPage() {
           .neq('source', 'CISA KEV')
           .or(`title.ilike.*${k.cve}*,summary.ilike.*${k.cve}*`)
         setKev({ ...k, outlets: count ?? 0 })
+        setKevLoaded(true)
       })
     supabase
       .from('news_feed')
@@ -214,7 +221,10 @@ export default function CyberPage() {
     [counts, session, saved.size],
   )
 
-  const pick = (tag: string) => setFilter((f) => (f === tag ? 'all' : tag))
+  const pick = (tag: string) => {
+    tick()
+    setFilter((f) => (f === tag ? 'all' : tag))
+  }
 
   const daysLeft = kev?.due ? Math.ceil((kev.due.getTime() - now) / DAY) : null
   const kevIsNew = kev ? now - Date.parse(kev.item.published_at) < 3 * DAY : false
@@ -222,7 +232,7 @@ export default function CyberPage() {
 
   return (
     <>
-      <header className="cy-head">
+      <motion.header className="cy-head" {...fadeUp}>
         <GlassIcon glyph="shield" size={48} />
         <div style={{ flex: 1 }}>
           <h1>Cyber</h1>
@@ -230,10 +240,29 @@ export default function CyberPage() {
             {newToday == null ? '…' : `${newToday} new in the last 24h`} · 4 sources + CISA
           </div>
         </div>
-      </header>
+      </motion.header>
+
+      {!kevLoaded && (
+        <div className="glass glass--hero kev" aria-hidden="true">
+          <Skeleton h={24} w={120} r={8} />
+          <div style={{ display: 'flex', gap: 14, marginTop: 16 }}>
+            <Skeleton h={56} w={56} r={18} />
+            <div style={{ flex: 1 }}>
+              <Skeleton h={12} w="60%" />
+              <Skeleton h={18} style={{ marginTop: 8 }} />
+              <Skeleton h={18} w="80%" style={{ marginTop: 6 }} />
+            </div>
+          </div>
+          <div className="kev-tiles">
+            <Skeleton h={58} r={16} />
+            <Skeleton h={58} r={16} />
+            <Skeleton h={58} r={16} />
+          </div>
+        </div>
+      )}
 
       {kev && (
-        <a className="glass glass--hero glass--danger kev" href={kev.item.url} target="_blank" rel="noopener noreferrer">
+        <motion.a className="glass glass--hero glass--danger kev" href={kev.item.url} target="_blank" rel="noopener noreferrer" {...fadeUp} {...press}>
           <div className="row-between">
             <span className="live-badge">{kevIsNew ? 'NEW IN KEV' : 'LATEST IN KEV'}</span>
             <span className="small muted">{ago(kev.item.published_at, now)}</span>
@@ -251,7 +280,7 @@ export default function CyberPage() {
           <div className="kev-tiles">
             <div className="tile">
               <div className="num" style={{ color: daysLeft != null && daysLeft <= 7 ? 'var(--neg)' : undefined }}>
-                {daysLeft == null ? '—' : daysLeft < 0 ? 'Overdue' : `${daysLeft}d`}
+                {daysLeft == null ? '—' : daysLeft < 0 ? 'Overdue' : <CountUp value={daysLeft} suffix="d" />}
               </div>
               <div className="lbl">to patch{kev.due ? ` (${kev.due.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })})` : ''}</div>
             </div>
@@ -260,20 +289,20 @@ export default function CyberPage() {
               <div className="lbl">{ransom ? 'used by gangs' : 'exploited'}</div>
             </div>
             <div className="tile">
-              <div className="num">{kev.outlets}</div>
+              <div className="num"><CountUp value={kev.outlets} /></div>
               <div className="lbl">{kev.outlets === 1 ? 'outlet covering' : 'outlets covering'}</div>
             </div>
           </div>
-        </a>
+        </motion.a>
       )}
 
       <div className="sec-head">
         <h2 className="h2">Your vendors</h2>
         <span className="small muted">mentions, last 7 days</span>
       </div>
-      <div className="vendors">
+      <motion.div className="vendors" variants={listVariants} initial="hidden" animate="show">
         {VENDORS.map((v) => (
-          <button key={v.tag} className={'glass vendor' + (filter === v.tag ? ' vendor--on' : '')} onClick={() => pick(v.tag)} aria-pressed={filter === v.tag}>
+          <motion.button key={v.tag} variants={itemVariants} {...press} className={'glass vendor' + (filter === v.tag ? ' vendor--on' : '')} onClick={() => pick(v.tag)} aria-pressed={filter === v.tag}>
             <span
               aria-hidden="true"
               style={{
@@ -291,18 +320,29 @@ export default function CyberPage() {
               {v.mark}
             </span>
             <span style={{ fontSize: 12, fontWeight: 700 }}>{v.name}</span>
-            <span className="num">{counts[v.tag] ?? 0}</span>
+            <span className="num"><CountUp value={counts[v.tag] ?? 0} /></span>
             {(vendorKev[v.tag] ?? 0) > 0 && <span className="vendor-kev">{vendorKev[v.tag]} in KEV</span>}
-          </button>
+          </motion.button>
         ))}
-      </div>
+      </motion.div>
 
       <div className="chips" role="tablist" style={{ marginTop: 22 }}>
         {chips.map((c) => (
-          <button key={c.tag} role="tab" aria-selected={filter === c.tag} className={'chip' + (filter === c.tag ? ' chip--on' : '')} onClick={() => setFilter(c.tag)}>
+          <motion.button
+            key={c.tag}
+            role="tab"
+            aria-selected={filter === c.tag}
+            className={'chip' + (filter === c.tag ? ' chip--on' : '')}
+            onClick={() => {
+              tick()
+              setFilter(c.tag)
+            }}
+            whileTap={{ scale: 0.94 }}
+          >
+            {filter === c.tag && <motion.span layoutId="cyber-chip" className="chip-pill" transition={{ type: 'spring', stiffness: 520, damping: 38 }} />}
             {c.label}
             {c.n != null && <span className="chip-n">{c.n}</span>}
-          </button>
+          </motion.button>
         ))}
       </div>
       {VENDORS.some((v) => v.tag === filter) && (
@@ -312,13 +352,13 @@ export default function CyberPage() {
       {error && <div className="banner banner--crit">Couldn't load stories: {error}</div>}
 
       {items.length > 0 && (
-        <div className="glass story-panel">
+        <motion.div key={filter} className="glass story-panel" variants={listVariants} initial="hidden" animate="show">
           {items.map((it) => {
             const ic = iconFor(it.tags)
             const k = kicker(it.tags)
             const others = it.also_sources ? new Set(it.also_sources).size : 0
             return (
-              <div key={it.id} className={'story' + (read.has(it.id) ? ' story--read' : '')}>
+              <motion.div key={it.id} variants={itemVariants} className={'story' + (read.has(it.id) ? ' story--read' : '')}>
                 <GlassIcon glyph={ic.glyph} tone={ic.tone} size={48} />
                 <a className="story-body" href={it.url} target="_blank" rel="noopener noreferrer" onClick={() => markRead(it.id)}>
                   {k && <span className={'kicker' + (k.danger ? ' kicker--danger' : '')}>{k.text}</span>}
@@ -333,14 +373,28 @@ export default function CyberPage() {
                     {saved.has(it.id) ? '★' : '☆'}
                   </button>
                 )}
-              </div>
+              </motion.div>
             )
           })}
-        </div>
+        </motion.div>
       )}
 
       {!loading && !error && items.length === 0 && <p className="empty">{filter === 'saved' ? 'Nothing saved yet.' : 'No stories here yet.'}</p>}
-      {loading && <p className="empty">Loading…</p>}
+      {loading && items.length === 0 && (
+        <div className="glass story-panel" aria-label="Loading stories">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="story">
+              <Skeleton h={48} w={48} r={16} />
+              <div style={{ flex: 1 }}>
+                <Skeleton h={10} w="35%" />
+                <Skeleton h={15} style={{ marginTop: 8 }} />
+                <Skeleton h={10} w="50%" style={{ marginTop: 8 }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {loading && items.length > 0 && <p className="empty">Loading…</p>}
       {!loading && more && items.length > 0 && (
         <button className="btn btn--ghost btn--wide" style={{ marginTop: 14 }} onClick={() => load(items.length)}>
           Load more
