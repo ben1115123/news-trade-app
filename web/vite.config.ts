@@ -12,8 +12,8 @@ export default defineConfig({
         name: 'Pulse — bot, cyber, NBA',
         short_name: 'Pulse',
         description: 'Trading-bot status, cybersecurity news and NBA news',
-        theme_color: '#0b0d10',
-        background_color: '#0b0d10',
+        theme_color: '#0B111D',
+        background_color: '#0B111D',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
@@ -26,7 +26,14 @@ export default defineConfig({
       workbox: {
         navigateFallback: '/index.html',
         // Never cache API calls: bot status must always be live or clearly stale.
-        runtimeCaching: [],
+        // Only the web font is cached, so the app keeps its look offline.
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 } },
+          },
+        ],
         globPatterns: ['**/*.{js,css,html,png,svg,ico}'],
       },
     }),

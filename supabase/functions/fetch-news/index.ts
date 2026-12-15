@@ -163,9 +163,11 @@ async function fromKev(): Promise<Item[]> {
     .slice(0, 25);
   return vulns.map((v): Item => {
     const title = `${v.cveID}: ${v.vendorProject} ${v.product} — ${v.vulnerabilityName}`;
+    // Deadline first so it survives the 400-char summary cut; the app reads "Patch by YYYY-MM-DD".
     const summary = stripHtml(
-      `${v.shortDescription ?? ""} Action due ${v.dueDate}.` +
-        (v.knownRansomwareCampaignUse === "Known" ? " Used in ransomware campaigns." : ""),
+      `Patch by ${v.dueDate}.` +
+        (v.knownRansomwareCampaignUse === "Known" ? " Used in ransomware campaigns." : "") +
+        ` ${v.shortDescription ?? ""}`,
     );
     const tags = ["kev", "exploited", "cve"];
     if (v.knownRansomwareCampaignUse === "Known") tags.push("ransomware");
@@ -215,9 +217,16 @@ Deno.serve(async () => {
   // Rows the database drops as noise come back as not inserted.
   let inserted = 0;
   if (rows.length) {
+    const kev = rows.filter((r) => r.source === "CISA KEV");
+    const rest = rows.filter((r) => r.source !== "CISA KEV");
+    // KEV entries are refreshed in place (deadline or ransomware flag can change); articles are insert-only.
+    if (kev.length) {
+      const k = await supabase.from("news_items").upsert(kev, { onConflict: "url" });
+      if (k.error) report["CISA KEV upsert"] = `error: ${k.error.message.slice(0, 120)}`;
+    }
     const { data, error } = await supabase
       .from("news_items")
-      .upsert(rows, { onConflict: "url", ignoreDuplicates: true })
+      .upsert(rest, { onConflict: "url", ignoreDuplicates: true })
       .select("id");
     if (error) {
       return new Response(JSON.stringify({ ok: false, error: error.message, report }), {
