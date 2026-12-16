@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { LogoTile, MiniLogo } from '../components/Logo'
 import { vendorLogo, sourceLogo } from '../lib/logos'
+import { companyFor } from '../lib/companies'
 import { motion } from 'motion/react'
 import { CountUp, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 import GlassIcon, { type Tone } from '../components/GlassIcon'
@@ -272,7 +273,14 @@ export default function CyberPage() {
             <span className="small muted">{ago(kev.item.published_at, now)}</span>
           </div>
           <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginTop: 16 }}>
-            <GlassIcon glyph="alert" tone="danger" size={56} />
+            {(() => {
+              const co = companyFor(kev.item.title)
+              return co ? (
+                <LogoTile src={co.logo} fallback={co.name.slice(0, 2).toUpperCase()} size={56} danger label={co.name} />
+              ) : (
+                <GlassIcon glyph="alert" tone="danger" size={56} />
+              )
+            })()}
             <div style={{ minWidth: 0 }}>
               <div className="kev-cve">
                 {kev.cve}
@@ -345,10 +353,15 @@ export default function CyberPage() {
           {items.map((it) => {
             const ic = iconFor(it.tags)
             const k = kicker(it.tags)
+            const co = companyFor(it.title, it.source)
             const others = it.also_sources ? new Set(it.also_sources).size : 0
             return (
               <motion.div key={it.id} variants={itemVariants} className={'story' + (read.has(it.id) ? ' story--read' : '')}>
-                <GlassIcon glyph={ic.glyph} tone={ic.tone} size={48} />
+                {co ? (
+                  <LogoTile src={co.logo} fallback={co.name.slice(0, 2).toUpperCase()} size={48} danger={ic.tone === 'danger'} label={co.name} />
+                ) : (
+                  <GlassIcon glyph={ic.glyph} tone={ic.tone} size={48} />
+                )}
                 <a className="story-body" href={it.url} target="_blank" rel="noopener noreferrer" onClick={() => markRead(it.id)}>
                   {k && <span className={'kicker' + (k.danger ? ' kicker--danger' : '')}>{k.text}</span>}
                   <span className="story-title">{it.title}</span>
