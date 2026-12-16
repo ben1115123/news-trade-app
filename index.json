@@ -1,0 +1,566 @@
+[
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.stored",
+  "url": "https://pusrdsluaexhodkziwie.supabase.co/storage/v1/object/public/logos/v1/proofpoint.com",
+  "type": "image/png",
+  "bytes": 5370
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.gfav256",
+  "url": "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://proofpoint.com&size=256",
+  "type": "image/png",
+  "bytes": 2781
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link3",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/favicon.ico",
+  "type": "image/x-icon",
+  "bytes": 7990
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link4",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon.svg",
+  "type": "image/svg+xml",
+  "bytes": 5467
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link5",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-16x16.png",
+  "type": "image/png",
+  "bytes": 560
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link6",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-32x32.png",
+  "type": "image/png",
+  "bytes": 961
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link7",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-96x96.png",
+  "type": "image/png",
+  "bytes": 2685
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link8",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-192x192.png",
+  "type": "image/png",
+  "bytes": 5370
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link9",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-60x60.png",
+  "type": "image/png",
+  "bytes": 1712
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link10",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-72x72.png",
+  "type": "image/png",
+  "bytes": 2044
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link11",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-76x76.png",
+  "type": "image/png",
+  "bytes": 2093
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link12",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-114x114.png",
+  "type": "image/png",
+  "bytes": 3065
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link13",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-120x120.png",
+  "type": "image/png",
+  "bytes": 3237
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link14",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-144x144.png",
+  "type": "image/png",
+  "bytes": 3931
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link15",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-152x152.png",
+  "type": "image/png",
+  "bytes": 4091
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link16",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-180x180.png",
+  "type": "image/png",
+  "bytes": 3476
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link17",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-57x57.png",
+  "type": "image/png",
+  "bytes": 1636
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link18",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-72x72.png",
+  "type": "image/png",
+  "bytes": 2044
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link19",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-76x76.png",
+  "type": "image/png",
+  "bytes": 2093
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link20",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-114x114.png",
+  "type": "image/png",
+  "bytes": 3065
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link21",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-120x120.png",
+  "type": "image/png",
+  "bytes": 3237
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link22",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-144x144.png",
+  "type": "image/png",
+  "bytes": 3931
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link23",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-152x152.png",
+  "type": "image/png",
+  "bytes": 4091
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.link24",
+  "url": "https://www.proofpoint.com/themes/custom/proofpoint/apps/drupal/images/favicons/favicon-180x180.png",
+  "type": "image/png",
+  "bytes": 3476
+ },
+ {
+  "domain": "proofpoint.com",
+  "file": "proofpoint.com.inline.svg",
+  "url": "https://www.proofpoint.com/us",
+  "type": "inline svg"
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.stored",
+  "url": "https://pusrdsluaexhodkziwie.supabase.co/storage/v1/object/public/logos/v1/withsecure.com",
+  "type": "image/png",
+  "bytes": 188630
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.gfav256",
+  "url": "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://withsecure.com&size=256",
+  "type": "image/jpeg",
+  "bytes": 3690
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link0",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-36x36.png",
+  "type": "image/png",
+  "bytes": 1902
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link1",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-48x48.png",
+  "type": "image/png",
+  "bytes": 2549
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link2",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-72x72.png",
+  "type": "image/png",
+  "bytes": 4757
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link3",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-96x96.png",
+  "type": "image/png",
+  "bytes": 6770
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link4",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-144x144.png",
+  "type": "image/png",
+  "bytes": 12036
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link5",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-192x192.png",
+  "type": "image/png",
+  "bytes": 17368
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link6",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-256x256.png",
+  "type": "image/png",
+  "bytes": 24034
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link7",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-384x384.png",
+  "type": "image/png",
+  "bytes": 41263
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link8",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-512x512.png",
+  "type": "image/png",
+  "bytes": 54575
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link9",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon-57x57.png",
+  "type": "image/png",
+  "bytes": 4097
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link10",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon-60x60.png",
+  "type": "image/png",
+  "bytes": 4211
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link11",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon-72x72.png",
+  "type": "image/png",
+  "bytes": 4757
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link12",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon-76x76.png",
+  "type": "image/png",
+  "bytes": 4968
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link13",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon-114x114.png",
+  "type": "image/png",
+  "bytes": 9489
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link14",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon-120x120.png",
+  "type": "image/png",
+  "bytes": 10020
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link15",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon-144x144.png",
+  "type": "image/png",
+  "bytes": 12036
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link16",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon-152x152.png",
+  "type": "image/png",
+  "bytes": 12916
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link17",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon-167x167.png",
+  "type": "image/png",
+  "bytes": 14807
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link18",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon-180x180.png",
+  "type": "image/png",
+  "bytes": 15016
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link19",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon-1024x1024.png",
+  "type": "image/png",
+  "bytes": 188630
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link20",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon-precomposed.png",
+  "type": "image/png",
+  "bytes": 15016
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link21",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/apple-touch-icon.png",
+  "type": "image/png",
+  "bytes": 15016
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link22",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/favicon-16x16.png",
+  "type": "image/png",
+  "bytes": 892
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link23",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/favicon-32x32.png",
+  "type": "image/png",
+  "bytes": 1743
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link24",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/favicon-48x48.png",
+  "type": "image/png",
+  "bytes": 2549
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.link25",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/favicon.ico",
+  "type": "image/x-icon",
+  "bytes": 33310
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.manifest0",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-36x36.png",
+  "type": "image/png",
+  "bytes": 1902
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.manifest1",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-48x48.png",
+  "type": "image/png",
+  "bytes": 2549
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.manifest2",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-72x72.png",
+  "type": "image/png",
+  "bytes": 4757
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.manifest3",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-96x96.png",
+  "type": "image/png",
+  "bytes": 6770
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.manifest4",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-144x144.png",
+  "type": "image/png",
+  "bytes": 12036
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.manifest5",
+  "url": "https://www.withsecure.com/wp-content/themes/withsecure/dist/images/favicons/android-chrome-192x192.png",
+  "type": "image/png",
+  "bytes": 17368
+ },
+ {
+  "domain": "withsecure.com",
+  "file": "withsecure.com.inline.svg",
+  "url": "https://www.withsecure.com/en/",
+  "type": "inline svg"
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.stored",
+  "url": "https://pusrdsluaexhodkziwie.supabase.co/storage/v1/object/public/logos/v1/paloaltonetworks.com",
+  "type": "image/png",
+  "bytes": 3661
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.gfav256",
+  "url": "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://paloaltonetworks.com&size=256",
+  "type": "image/png",
+  "bytes": 4613
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link3",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/apple-touch-icon-57x57.png",
+  "type": "image/png",
+  "bytes": 1044
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link4",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/apple-touch-icon-60x60.png",
+  "type": "image/png",
+  "bytes": 1161
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link5",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/apple-touch-icon-72x72.png",
+  "type": "image/png",
+  "bytes": 1473
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link6",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/apple-touch-icon-76x76.png",
+  "type": "image/png",
+  "bytes": 1056
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link7",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/apple-touch-icon-114x114.png",
+  "type": "image/png",
+  "bytes": 2181
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link8",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/apple-touch-icon-120x120.png",
+  "type": "image/png",
+  "bytes": 2046
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link9",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/apple-touch-icon-144x144.png",
+  "type": "image/png",
+  "bytes": 2238
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link10",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/apple-touch-icon-152x152.png",
+  "type": "image/png",
+  "bytes": 2658
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link11",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/apple-touch-icon-180x180.png",
+  "type": "image/png",
+  "bytes": 3333
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link12",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/favicon-32x32.png",
+  "type": "image/png",
+  "bytes": 894
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link13",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/favicon-194x194.png",
+  "type": "image/png",
+  "bytes": 3661
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link14",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/favicon-96x96.png",
+  "type": "image/png",
+  "bytes": 1865
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link15",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/android-chrome-192x192.png",
+  "type": "image/png",
+  "bytes": 3373
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link16",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/favicon-16x16.png",
+  "type": "image/png",
+  "bytes": 432
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.manifest3",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/android-chrome-96x96.png?v=2016",
+  "type": "image/jpeg",
+  "bytes": 279205
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link18",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/safari-pinned-tab.svg",
+  "type": "image/svg+xml",
+  "bytes": 936
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link19",
+  "url": "https://www.paloaltonetworks.com/etc/clientlibs/pan/img/favicons2020/favicon.ico",
+  "type": "image/vnd.microsoft.icon",
+  "bytes": 15086
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.link39",
+  "url": "https://www.paloaltonetworks.com/etc/designs/pan/favicon.ico",
+  "type": "image/vnd.microsoft.icon",
+  "bytes": 22348
+ },
+ {
+  "domain": "paloaltonetworks.com",
+  "file": "paloaltonetworks.com.inline.svg",
+  "url": "https://www.paloaltonetworks.com/",
+  "type": "inline svg"
+ }
+]
