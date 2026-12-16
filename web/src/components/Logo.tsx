@@ -15,7 +15,8 @@ function fitFor(img: HTMLImageElement, tile: number): Fit {
   const maxPad = Math.round(tile * 0.62)
   const px = Math.min(maxPad, Math.max(Math.round(tile * 0.42), Math.round(natural / 1.6)))
   try {
-    if (!img.crossOrigin) return { mode: 'pad', px }
+    const sameOrigin = new URL(img.currentSrc || img.src, location.href).origin === location.origin
+    if (!img.crossOrigin && !sameOrigin) return { mode: 'pad', px }
     const c = document.createElement('canvas')
     c.width = c.height = 16
     const ctx = c.getContext('2d', { willReadFrequently: true })

@@ -7,6 +7,7 @@ import { ShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck'
 import type { Icon } from '@phosphor-icons/react'
 import { NBA_LOGO } from './lib/logos'
 import CyberMark from './components/CyberMark'
+import LogoCheck from './pages/LogoCheck'
 import BotPage from './pages/Bot'
 import CyberPage from './pages/Cyber'
 import NbaPage from './pages/Nba'
@@ -24,6 +25,7 @@ const TABS: { id: Tab; label: string; Icon: Icon }[] = [
 
 function readTab(): Tab {
   const h = window.location.hash.replace('#/', '')
+  if (h === 'logos') return 'nba' // hidden logo-check page, shown under the NBA tab
   return h === 'bot' || h === 'cyber' || h === 'nba' ? h : 'today'
 }
 
@@ -61,7 +63,7 @@ export default function App() {
             {tab === 'today' && <TodayPage />}
             {tab === 'bot' && <BotPage />}
             {tab === 'cyber' && <CyberPage />}
-            {tab === 'nba' && <NbaPage />}
+            {tab === 'nba' && (window.location.hash === '#/logos' ? <LogoCheck /> : <NbaPage />)}
           </motion.div>
         </AnimatePresence>
       </main>

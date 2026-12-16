@@ -34,6 +34,10 @@ stored copy first, then the function, then shows initials. Bump VERSION in the f
 Logos with a solid coloured background fill their tile; small source icons are drawn smaller to stay sharp.
 Resolution on 2026-12-16: 50 of 77 at >=96 px, 26 smaller (site blocks bots or only ships a small favicon),
 kaspersky.com unresolved (initials).
+Since 2026-12-16 every listed company has a bundled mark in web/public/brand: 51 vector marks from open icon
+libraries (scripts/brand-icons.mjs + scripts/tighten-svgs.py) and 26 curated site icons (src/lib/brandRaster.ts),
+picked from the logo-audit run (workflow .github/workflows/logo-audit.yml pushes candidates to the separate
+`logo-audit` branch; it never touches main). Review page: /#/logos. New companies still go through the function.
 Team logos and the NBA logo: ESPN logo CDN. Everything is cached by the service worker for 30 days.
 
 ## App icon
