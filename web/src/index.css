@@ -504,11 +504,7 @@ a { color: inherit; text-decoration: none; }
 .more { width: 100%; margin-top: 12px; border-radius: 16px; }
 
 .table-card { padding: 6px 14px; }
-.st-row { display: grid; grid-template-columns: 22px 1fr 54px 36px 40px 40px; gap: 6px; align-items: center; padding: 9px 0; font-size: 13px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); font-variant-numeric: tabular-nums; }
-.st-row:last-child { border-bottom: 0; }
-.st-head { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
-.st-team { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st-cut { border-bottom: 1px dashed rgba(103, 232, 249, 0.45); }
+.st-row { padding: 9px 0; font-size: 13px; font-variant-numeric: tabular-nums; } /* story rows (the standings table is .sd-*) */
 
 /* ─── Live scores ─── */
 .score { position: relative; display: inline-block; }
@@ -654,7 +650,7 @@ a { color: inherit; text-decoration: none; }
 .inj-team-link { margin: -4px 0 12px 60px; }
 button.mini-row { width: 100%; text-align: left; color: inherit; border-radius: 8px; }
 button.up-card { text-align: left; color: inherit; font: inherit; }
-.st-row--btn { width: 100%; text-align: left; color: inherit; font: inherit; }
+
 
 /* Game page */
 .box-card { padding: 4px 0 0; overflow: hidden; }
@@ -806,3 +802,20 @@ button.up-card { text-align: left; color: inherit; font: inherit; }
 .tab-logo--nba { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: #F1F5F9; filter: none; opacity: 0.55; transition: opacity 0.25s ease; }
 .tab-logo--nba img { height: 17px; width: auto; }
 .tab--on .tab-logo--nba, [aria-current='page'] .tab-logo--nba { opacity: 1; filter: none; }
+
+/* Standings table — own class names (st-* belongs to the story lists) */
+.sd-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) 50px 34px 38px 38px; column-gap: 8px; align-items: center; padding: 10px 0; font-size: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+.sd-row:last-child { border-bottom: 0; }
+.sd-row--btn { width: 100%; text-align: left; color: inherit; font: inherit; font-size: 14px; }
+.sd-head { padding: 10px 0 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); }
+.sd-seed { text-align: center; color: var(--muted); font-family: var(--font-score); font-weight: 600; font-size: 15px; }
+.sd-head .sd-seed { font-family: var(--font); font-size: 11px; font-weight: 700; }
+.sd-team { display: flex; align-items: center; gap: 9px; min-width: 0; font-weight: 700; }
+.sd-team .team-logo { width: 24px; height: 24px; object-fit: contain; flex: none; }
+.sd-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-n { text-align: right; font-family: var(--font-score); font-weight: 600; font-size: 16px; line-height: 1; letter-spacing: 0; }
+.sd-head .sd-n { font-family: var(--font); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
+.sd-wl { font-weight: 700; color: var(--text); }
+.sd-cut { border-bottom: 1px dashed rgba(103, 232, 249, 0.45); }
+.sd-legend { display: flex; align-items: center; gap: 8px; margin: 10px 2px 0; font-size: 12px; color: var(--muted); }
+.sd-legend i { width: 18px; border-top: 1px dashed rgba(103, 232, 249, 0.7); }

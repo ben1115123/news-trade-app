@@ -871,34 +871,35 @@ function StandingsView() {
           </motion.button>
         ))}
       </div>
-      <p className="sub">Updated {ago(updated, now)} · lines mark playoff (top 6) and play-in (7–10)</p>
+      <p className="sub">Updated {ago(updated, now)} · tap a team for its page</p>
       <div className="glass table-card">
-        <div className="st-row st-head">
-          <span>#</span>
+        <div className="sd-row sd-head">
+          <span className="sd-seed">#</span>
           <span>Team</span>
-          <span>W-L</span>
-          <span>GB</span>
-          <span>L10</span>
-          <span>Strk</span>
+          <span className="sd-n">W-L</span>
+          <span className="sd-n">GB</span>
+          <span className="sd-n">L10</span>
+          <span className="sd-n">Strk</span>
         </div>
         <motion.div key={conf} variants={listVariants} initial="hidden" animate="show">
           {c?.teams.map((t: StandingTeam, i: number) => (
-            <motion.button key={t.abbr} variants={itemVariants} className={'st-row st-row--btn' + (i === 5 || i === 9 ? ' st-cut' : '')} onClick={() => (tick(), openTeam(t.abbr))}>
-              <span className="muted">{t.seed ?? i + 1}</span>
-              <span className="st-team">
+            <motion.button key={t.abbr} variants={itemVariants} className={'sd-row sd-row--btn' + (i === 5 || i === 9 ? ' sd-cut' : '')} onClick={() => (tick(), openTeam(t.abbr))}>
+              <span className="sd-seed">{t.seed ?? i + 1}</span>
+              <span className="sd-team">
                 <img className="team-logo" src={t.logo ?? teamLogo(t.abbr)} alt="" width={24} height={24} loading="lazy" />
-                {t.name}
+                <span className="sd-name">{t.name}</span>
               </span>
-              <span className="num">
+              <span className="sd-n sd-wl">
                 {t.wins}-{t.losses}
               </span>
-              <span className="muted">{t.gb}</span>
-              <span>{t.last10}</span>
-              <span className={'streak ' + streakTone(t.streak)}>{t.streak}</span>
+              <span className="sd-n muted">{t.gb}</span>
+              <span className="sd-n">{t.last10}</span>
+              <span className={'sd-n streak ' + streakTone(t.streak)}>{t.streak}</span>
             </motion.button>
           ))}
         </motion.div>
       </div>
+      <p className="sd-legend"><i /> Top 6 make the playoffs · 7–10 play-in</p>
     </>
   )
 }
