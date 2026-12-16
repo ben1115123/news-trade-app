@@ -27,5 +27,14 @@ Health check 2026-12-16: 48h of cron runs, 0 failures (fetch-nba 288/288, fetch-
 - WithSecure / Proofpoint first-party advisories if they publish a feed.
 
 ## Logos
-Vendor and source marks: each site's own icon via Google's favicon service. Team logos: ESPN logo CDN.
-Both load at runtime and are cached by the service worker for 30 days; initials show if a logo can't load.
+Company, vendor and news-source marks: `logo` edge function (supabase/functions/logo). For an allowlisted
+domain it reads the company's own site for its largest home-screen / manifest icon, falls back to Google's
+favicon services, and stores the result in the public `logos` bucket (key v1/<domain>). The app loads the
+stored copy first, then the function, then shows initials. Bump VERSION in the function to re-resolve all.
+Logos with a solid coloured background fill their tile; small source icons are drawn smaller to stay sharp.
+Resolution on 2026-12-16: 50 of 77 at >=96 px, 26 smaller (site blocks bots or only ships a small favicon),
+kaspersky.com unresolved (initials).
+Team logos and the NBA logo: ESPN logo CDN. Everything is cached by the service worker for 30 days.
+
+## App icon
+Original design, source in design/app-icon.html (rendered to web/public/*.png).

@@ -1,6 +1,7 @@
+import { brandLogo } from './logos'
+
 // Company named in a cyber headline -> that company's site, for its logo (via the favicon service).
 // Case-sensitive whole-word matches on product and company names; the earliest match in the title wins.
-const FAVICON = (domain: string) => `https://www.google.com/s2/favicons?domain=${domain}&sz=128`
 
 const COMPANIES: [RegExp, string, string][] = [
   // vendors and platforms
@@ -82,7 +83,7 @@ const SOURCE_COMPANY: Record<string, [string, string]> = {
   'Palo Alto Advisories': ['paloaltonetworks.com', 'Palo Alto'],
 }
 
-export type Company = { name: string; logo: string }
+export type Company = { name: string; logo: string[] }
 
 export function companyFor(title: string, source?: string): Company | null {
   let best: { at: number; domain: string; name: string } | null = null
@@ -90,7 +91,7 @@ export function companyFor(title: string, source?: string): Company | null {
     const m = re.exec(title)
     if (m && (!best || m.index < best.at)) best = { at: m.index, domain, name }
   }
-  if (best) return { name: best.name, logo: FAVICON(best.domain) }
+  if (best) return { name: best.name, logo: brandLogo(best.domain) }
   const s = source ? SOURCE_COMPANY[source] : undefined
-  return s ? { name: s[1], logo: FAVICON(s[0]) } : null
+  return s ? { name: s[1], logo: brandLogo(s[0]) } : null
 }

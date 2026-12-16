@@ -1,0 +1,27 @@
+<!doctype html><html><head><style>
+html,body{margin:0;background:transparent}
+.c{width:1024px;height:1024px;position:relative;overflow:hidden;background:
+ radial-gradient(60% 55% at 22% 18%, rgba(103,232,249,.34), transparent 70%),
+ radial-gradient(55% 50% at 84% 88%, rgba(139,92,246,.38), transparent 70%),
+ linear-gradient(160deg,#101a2c 0%,#0B111D 45%,#060a13 100%);}
+.tile{position:absolute;left:192px;top:192px;width:640px;height:640px;border-radius:176px;
+ background:linear-gradient(165deg,rgba(255,255,255,.20),rgba(255,255,255,.05) 55%,rgba(255,255,255,.08));
+ box-shadow: inset 0 3px 0 rgba(255,255,255,.45), inset 0 -18px 40px rgba(0,0,0,.35), 0 40px 90px -20px rgba(0,0,0,.75), 0 0 0 2px rgba(255,255,255,.16) inset;
+ backdrop-filter: blur(30px);}
+.gloss{position:absolute;left:192px;top:192px;width:640px;height:300px;border-radius:176px 176px 50% 50%/176px 176px 40% 40%;
+ background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0));}
+svg{position:absolute;left:0;top:0}
+</style></head><body><div class="c">
+<div class="tile"></div>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024">
+ <defs>
+  <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset=".55" stop-color="#67E8F9"/><stop offset="1" stop-color="#A5F3FC"/></linearGradient>
+  <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
+ </defs>
+ <path id="p" d="M262 540 H392 L440 430 L512 650 L580 370 L628 540 H700" fill="none" stroke="#22D3EE" stroke-width="54" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)" opacity=".75"/>
+ <path d="M262 540 H392 L440 430 L512 650 L580 370 L628 540 H700" fill="none" stroke="url(#g)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle cx="760" cy="540" r="44" fill="#22D3EE" filter="url(#glow)" opacity=".9"/>
+ <circle cx="760" cy="540" r="34" fill="#ECFEFF"/>
+</svg>
+<div class="gloss"></div>
+</div></body></html>

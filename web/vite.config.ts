@@ -30,7 +30,7 @@ export default defineConfig({
         runtimeCaching: [
           {
             // Brand and team logos, player headshots: ESPN's logo CDN and the favicon service. Cache for a month.
-            urlPattern: /^https:\/\/(a\.espncdn\.com\/(i\/teamlogos|i\/headshots|combiner)|www\.google\.com\/s2\/favicons)/i,
+            urlPattern: /^https:\/\/(a\.espncdn\.com\/(i\/teamlogos|i\/headshots|combiner)|www\.google\.com\/s2\/favicons|pusrdsluaexhodkziwie\.supabase\.co\/(storage\/v1\/object\/public\/logos|functions\/v1\/logo))/i,
             handler: 'CacheFirst',
             options: { cacheName: 'logos', expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 }, cacheableResponse: { statuses: [0, 200] } },
           },

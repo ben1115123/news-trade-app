@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import NewsList from '../components/NewsList'
-import GlassIcon from '../components/GlassIcon'
 import FeedHealthBanner from '../components/FeedHealthBanner'
 import { LogoTile, MiniLogo } from '../components/Logo'
 import { CountUp, EASE, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
-import { sourceLogo, teamLogo } from '../lib/logos'
+import { NBA_LOGO, sourceLogo, teamLogo } from '../lib/logos'
 import { headlineTeamLogo } from '../lib/teams'
 import { supabase } from '../supabase'
 import type { Injuries, Injury, NbaGame, NbaLeader, NbaSide, NewsItem, Scoreboard, Standings, StandingTeam } from '../types'
@@ -44,7 +43,9 @@ export default function NbaPage() {
   return (
     <>
       <motion.header className="cy-head" {...fadeUp}>
-        <GlassIcon glyph="nba" size={48} />
+        <span className="nba-mark" aria-hidden="true">
+          <img src={NBA_LOGO} alt="" />
+        </span>
         <div style={{ flex: 1 }}>
           <h1>NBA</h1>
           <div className="sub" style={{ margin: 0 }}>

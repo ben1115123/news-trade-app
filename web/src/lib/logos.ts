@@ -1,6 +1,13 @@
-// Real brand marks, loaded at runtime from each site's own icon via Google's favicon service
-// (the same icon the brand ships for browser tabs and home screens). The service worker caches them.
-const FAVICON = (domain: string, size = 128) => `https://www.google.com/s2/favicons?domain=${domain}&sz=${size}`
+import { SUPABASE_URL } from '../supabase'
+
+// Brand marks come from our own `logo` edge function, which picks the best icon each company
+// publishes (home-screen / manifest icon, else Google's favicon services) and keeps it in the public
+// `logos` bucket. The app tries the stored copy first (fast, CDN), then the function (resolves and stores).
+export type LogoSrc = string | string[] | null
+export const brandLogo = (domain: string): string[] => [
+  `${SUPABASE_URL}/storage/v1/object/public/logos/v1/${domain}`,
+  `${SUPABASE_URL}/functions/v1/logo?domain=${encodeURIComponent(domain)}`,
+]
 
 export const VENDOR_DOMAINS: Record<string, string> = {
   withsecure: 'withsecure.com',
@@ -20,8 +27,10 @@ export const SOURCE_DOMAINS: Record<string, string> = {
   'Yahoo Sports': 'sports.yahoo.com',
 }
 
-export const vendorLogo = (tag: string) => (VENDOR_DOMAINS[tag] ? FAVICON(VENDOR_DOMAINS[tag]) : null)
-export const sourceLogo = (source: string) => (SOURCE_DOMAINS[source] ? FAVICON(SOURCE_DOMAINS[source], 64) : null)
+export const vendorLogo = (tag: string): LogoSrc => (VENDOR_DOMAINS[tag] ? brandLogo(VENDOR_DOMAINS[tag]) : null)
+export const sourceLogo = (source: string): LogoSrc => (SOURCE_DOMAINS[source] ? brandLogo(SOURCE_DOMAINS[source]) : null)
 
 /** ESPN's official team logo for a team abbreviation (used where the snapshot has no URL). */
 export const teamLogo = (abbr: string) => `https://a.espncdn.com/i/teamlogos/nba/500/${abbr.toLowerCase()}.png`
+/** The NBA league logo, from ESPN's logo CDN. */
+export const NBA_LOGO = 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png'
