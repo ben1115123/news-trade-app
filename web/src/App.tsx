@@ -6,6 +6,7 @@ import { Pulse } from '@phosphor-icons/react/dist/csr/Pulse'
 import { ShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck'
 import type { Icon } from '@phosphor-icons/react'
 import { NBA_LOGO } from './lib/logos'
+import CyberMark from './components/CyberMark'
 import BotPage from './pages/Bot'
 import CyberPage from './pages/Cyber'
 import NbaPage from './pages/Nba'
@@ -82,7 +83,13 @@ export default function App() {
                 animate={{ y: on ? -1 : 0, scale: on ? 1.08 : 1 }}
                 transition={{ type: 'spring', stiffness: 500, damping: 26 }}
               >
-                {id === 'nba' ? <img className="tab-logo" src={NBA_LOGO} alt="" width={23} height={23} /> : <Icon size={23} weight={on ? 'fill' : 'regular'} />}
+                {id === 'nba' ? (
+                  <img className="tab-logo" src={NBA_LOGO} alt="" width={23} height={23} />
+                ) : id === 'cyber' ? (
+                  <CyberMark size={23} className="tab-logo" />
+                ) : (
+                  <Icon size={23} weight={on ? 'fill' : 'regular'} />
+                )}
               </motion.span>
               <span className="tab-label">{label}</span>
             </motion.button>

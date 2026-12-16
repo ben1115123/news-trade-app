@@ -1,10 +1,13 @@
 import { SUPABASE_URL } from '../supabase'
+import { BUNDLED } from './brandIcons'
 
 // Brand marks come from our own `logo` edge function, which picks the best icon each company
 // publishes (home-screen / manifest icon, else Google's favicon services) and keeps it in the public
 // `logos` bucket. The app tries the stored copy first (fast, CDN), then the function (resolves and stores).
 export type LogoSrc = string | string[] | null
+// Order: bundled vector mark (public/brand, from open icon libraries) -> stored site icon -> logo function.
 export const brandLogo = (domain: string): string[] => [
+  ...(domain in BUNDLED ? [`/brand/${domain}.svg`] : []),
   `${SUPABASE_URL}/storage/v1/object/public/logos/v1/${domain}`,
   `${SUPABASE_URL}/functions/v1/logo?domain=${encodeURIComponent(domain)}`,
 ]

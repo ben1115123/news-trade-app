@@ -6,6 +6,7 @@ import { motion } from 'motion/react'
 import { CountUp, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 import GlassIcon, { type Tone } from '../components/GlassIcon'
 import FeedHealthBanner from '../components/FeedHealthBanner'
+import CyberMark from '../components/CyberMark'
 import { supabase } from '../supabase'
 import type { NewsItem } from '../types'
 import type { GlyphName } from '../lib/glyphs'
@@ -237,7 +238,9 @@ export default function CyberPage() {
   return (
     <>
       <motion.header className="cy-head" {...fadeUp}>
-        <GlassIcon glyph="shield" size={48} />
+        <span className="nba-mark" aria-hidden="true">
+          <CyberMark size={34} />
+        </span>
         <div style={{ flex: 1 }}>
           <h1>Cyber</h1>
           <div className="sub" style={{ margin: 0 }}>
