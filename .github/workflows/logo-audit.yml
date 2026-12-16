@@ -1,0 +1,22 @@
+# Downloads every brand logo the app uses (stored copy + each site's candidate icons) and attaches
+# them to the run as a 7-day artifact for review. Read-only: it never writes to the repository.
+name: logo-audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/logo-audit.yml, design/logo-audit-domains.txt, design/logo_audit.py]
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download logos
+        run: python3 design/logo_audit.py design/logo-audit-domains.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: logo-audit
+          path: logo-audit
+          retention-days: 7
