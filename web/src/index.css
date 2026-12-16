@@ -588,31 +588,16 @@ a { color: inherit; text-decoration: none; }
 .vendor-sub--kev { color: #FB7185; }
 .vendor--on .vendor-plate { box-shadow: inset 0 1px 1px #fff, 0 0 0 2px rgba(103, 232, 249, 0.7), 0 8px 22px -8px rgba(103, 232, 249, 0.5); }
 
-/* ─── "Swish" opening (components/Opening.tsx) ─── */
+/* ─── "Court Pulse" opening (components/Opening.tsx) ─── */
 .opening { position: fixed; inset: 0; z-index: 1000; overflow: hidden; cursor: pointer; }
 .op-ground { position: absolute; inset: 0; background: #070B14; }
 .op-aurora { position: absolute; inset: -20%; opacity: 0; pointer-events: none;
-  background: radial-gradient(40% 32% at 50% 38%, rgba(249, 115, 22, 0.32), transparent 70%),
-              radial-gradient(45% 35% at 30% 22%, rgba(34, 211, 238, 0.28), transparent 70%),
-              radial-gradient(45% 35% at 75% 70%, rgba(139, 92, 246, 0.3), transparent 70%); }
-.op-stage { position: absolute; left: 50%; top: 50%; width: 300px; height: 440px; transform: translate(-50%, -54%); }
-.op-court { position: absolute; left: 10px; right: 10px; top: 364px; height: 3px; border-radius: 3px; opacity: 0;
-  background: linear-gradient(90deg, transparent, #67E8F9 20%, #A5F3FC 50%, #67E8F9 80%, transparent);
-  box-shadow: 0 0 18px rgba(103, 232, 249, 0.8), 0 0 42px rgba(103, 232, 249, 0.35); }
-.op-hoop { position: absolute; left: 90px; top: 40px; width: 120px; height: 120px; opacity: 0; }
-.op-board { position: absolute; left: 18px; top: 0; width: 84px; height: 62px; border-radius: 10px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04));
-  border: 1.5px solid rgba(255, 255, 255, 0.28); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-.op-board::after { content: ''; position: absolute; left: 26px; top: 24px; width: 30px; height: 22px; border: 1.5px solid rgba(255, 255, 255, 0.35); border-radius: 3px; }
-.op-rim-back { position: absolute; left: 0; top: 70px; }
-.op-ring { position: absolute; left: 10px; top: 72px; width: 100px; height: 20px; border-radius: 50%; border: 2px solid #FDBA74; opacity: 0; }
-.op-ball { position: absolute; left: 118px; top: 0; will-change: transform; width: 64px; height: 64px; transform-origin: 50% 100%; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55)); }
-.op-front { position: absolute; left: 90px; top: 110px; width: 120px; pointer-events: none; }
-.op-rim-front { position: absolute; left: 0; top: 0; }
-.op-net { position: absolute; left: 0; top: 10px; transform-origin: 50% 0; }
-.op-mark { position: absolute; left: 102px; top: 136px; width: 96px; height: 96px; opacity: 0; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.6)); }
-.op-dot { transform-box: fill-box; transform-origin: center; opacity: 0; }
-.op-pulse { stroke-dashoffset: 1; }
+  background: radial-gradient(38% 30% at 50% 45%, rgba(14, 116, 144, 0.45), transparent 70%),
+              radial-gradient(45% 35% at 28% 25%, rgba(34, 211, 238, 0.22), transparent 70%),
+              radial-gradient(45% 35% at 75% 72%, rgba(139, 92, 246, 0.26), transparent 70%); }
+.op-logo { position: absolute; left: 50%; top: 46%; width: 240px; height: 240px; margin: -120px 0 0 -120px; filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.6)); }
+.op-logo svg { display: block; overflow: visible; }
+.op-ball { filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)); }
 
 /* Pulse button on Home: where the opening lands; tap replays it */
 .home-brand { flex: none; width: 44px; height: 44px; border-radius: 14px; overflow: hidden; padding: 0;
