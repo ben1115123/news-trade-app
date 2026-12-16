@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import NewsList from '../components/NewsList'
+import { teamLogo } from '../lib/logos'
 import { supabase } from '../supabase'
 import type { NbaGame, Scoreboard, Standings } from '../types'
 import { ago, klTime } from '../lib/time'
@@ -101,7 +102,7 @@ function GameCard({ g }: { g: NbaGame }) {
   const done = g.state === 'post'
   const row = (side: NbaGame['home']) => (
     <div className={'game-row' + (done && side.winner ? ' game-row--win' : '')}>
-      {side.logo ? <img src={side.logo} alt="" width={22} height={22} loading="lazy" /> : <span className="logo-ph" />}
+      <img className="team-logo" src={side.logo ?? teamLogo(side.abbr)} alt="" width={28} height={28} loading="lazy" decoding="async" />
       <span className="game-team">{side.name}</span>
       <span className="game-rec">{side.record}</span>
       <span className="game-score">{g.state === 'pre' ? '' : side.score}</span>
@@ -164,7 +165,7 @@ function StandingsView() {
             <tr key={t.abbr} className={i === 5 || i === 9 ? 'cutline' : ''}>
               <td className="muted">{t.seed ?? i + 1}</td>
               <td className="left team-cell">
-                {t.logo && <img src={t.logo} alt="" width={18} height={18} loading="lazy" />}
+                <img className="team-logo" src={t.logo ?? teamLogo(t.abbr)} alt="" width={20} height={20} loading="lazy" decoding="async" />
                 {t.name}
               </td>
               <td>

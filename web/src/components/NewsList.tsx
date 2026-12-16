@@ -4,6 +4,9 @@ import type { NewsItem } from '../types'
 import { ago } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { useSession } from '../lib/useSession'
+import { MiniLogo } from './Logo'
+import { sourceLogo } from '../lib/logos'
+import { headlineTeamLogo } from '../lib/teams'
 
 type Props = {
   category: 'cyber' | 'nba'
@@ -137,6 +140,8 @@ export default function NewsList({ category, filters }: Props) {
           <li key={it.id} className={'news-item' + (read.has(it.id) ? ' news-item--read' : '')}>
             <a href={it.url} target="_blank" rel="noopener noreferrer" onClick={() => markRead(it.id)}>
               <div className="news-meta">
+                {category === 'nba' && headlineTeamLogo(it.title) && <MiniLogo src={headlineTeamLogo(it.title)} size={20} round={false} />}
+                <MiniLogo src={sourceLogo(it.source)} />
                 <span className="news-source">{it.source}</span>
                 <span className="dot">·</span>
                 <span>{ago(it.published_at, now)}</span>

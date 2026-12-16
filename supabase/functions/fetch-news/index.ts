@@ -17,11 +17,13 @@ type Item = {
   published_at: string;
 };
 
-const RSS_FEEDS: { category: Category; source: string; url: string; max: number }[] = [
+const RSS_FEEDS: { category: Category; source: string; url: string; max: number; tags?: string[] }[] = [
   { category: "cyber", source: "The Hacker News", url: "https://feeds.feedburner.com/TheHackersNews", max: 40 },
   { category: "cyber", source: "BleepingComputer", url: "https://www.bleepingcomputer.com/feed/", max: 40 },
   { category: "cyber", source: "Krebs on Security", url: "https://krebsonsecurity.com/feed/", max: 40 },
   { category: "cyber", source: "SecurityWeek", url: "https://www.securityweek.com/feed/", max: 40 },
+  // Palo Alto's own security advisories: first-party, usually ahead of the news sites.
+  { category: "cyber", source: "Palo Alto Advisories", url: "https://security.paloaltonetworks.com/rss.xml", max: 20, tags: ["paloalto", "vendor", "advisory", "cve"] },
   { category: "nba", source: "CBS Sports", url: "https://www.cbssports.com/rss/headlines/nba/", max: 40 },
   { category: "nba", source: "Yahoo Sports", url: "https://sports.yahoo.com/nba/rss/", max: 15 }, // high volume, mostly team blogs
 ];
@@ -123,7 +125,7 @@ async function fromRss(feed: (typeof RSS_FEEDS)[number]): Promise<Item[]> {
       url: link.trim(),
       summary,
       image_url: imageFrom(it),
-      tags: [],
+      tags: [...(feed.tags ?? []), ...(/severity:\s*critical/i.test(title) ? ["critical"] : [])],
       published_at: toIso(textOf(it.pubDate) || textOf(it.published) || textOf(it.updated) || textOf(it["dc:date"])),
     });
   }

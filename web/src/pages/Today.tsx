@@ -6,6 +6,7 @@ import { useNow } from '../lib/useNow'
 import { useSession } from '../lib/useSession'
 import { ageMinutes, freshnessLevel, healthProblems, isProblemAlert, stateClass, useBot } from '../lib/useBot'
 import { useSnapshot } from './Nba'
+import { teamLogo } from '../lib/logos'
 
 const go = (tab: string) => () => {
   window.location.hash = '/' + tab
@@ -234,11 +235,11 @@ function ScoreRow({ g }: { g: NbaGame }) {
     .sort((a, b) => (b!.pts ?? 0) - (a!.pts ?? 0))[0]
   return (
     <li className={'score-row' + (g.state === 'in' ? ' score-row--live' : '')}>
-      <span className={g.away.winner ? 'win' : ''}>{g.away.abbr}</span>
+      <span className={'score-team' + (g.away.winner ? ' win' : '')}><img className="team-logo" src={g.away.logo ?? teamLogo(g.away.abbr)} alt="" width={20} height={20} loading="lazy" />{g.away.abbr}</span>
       <span className="mono">
         {g.away.score ?? '–'}–{g.home.score ?? '–'}
       </span>
-      <span className={g.home.winner ? 'win' : ''}>{g.home.abbr}</span>
+      <span className={'score-team' + (g.home.winner ? ' win' : '')}><img className="team-logo" src={g.home.logo ?? teamLogo(g.home.abbr)} alt="" width={20} height={20} loading="lazy" />{g.home.abbr}</span>
       <span className="score-note">
         {g.state === 'in' ? <><span className="live-dot" /> {g.detail}</> : top ? `${top.name} ${top.pts}` : g.detail}
       </span>

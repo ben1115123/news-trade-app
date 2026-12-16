@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { LogoTile, MiniLogo } from '../components/Logo'
+import { vendorLogo, sourceLogo } from '../lib/logos'
 import { motion } from 'motion/react'
 import { CountUp, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 import GlassIcon, { type Tone } from '../components/GlassIcon'
@@ -34,9 +36,9 @@ const VENDORS = [
 ]
 const LABEL: Record<string, string> = {
   'zero-day': 'Zero-day', exploited: 'Exploited', kev: 'KEV', ransomware: 'Ransomware', breach: 'Breach', apt: 'APT',
-  malware: 'Malware', phishing: 'Phishing', legal: 'Law', ai: 'AI', patch: 'Patch', vuln: 'Vuln',
+  malware: 'Malware', phishing: 'Phishing', legal: 'Law', ai: 'AI', patch: 'Patch', vuln: 'Vuln', advisory: 'Advisory', critical: 'Critical',
 }
-const DANGER = new Set(['zero-day', 'exploited', 'kev'])
+const DANGER = new Set(['zero-day', 'exploited', 'kev', 'critical'])
 
 function iconFor(tags: string[]): { glyph: GlyphName; tone: Tone } {
   const has = (t: string) => tags.includes(t)
@@ -237,7 +239,7 @@ export default function CyberPage() {
         <div style={{ flex: 1 }}>
           <h1>Cyber</h1>
           <div className="sub" style={{ margin: 0 }}>
-            {newToday == null ? '…' : `${newToday} new in the last 24h`} · 4 sources + CISA
+            {newToday == null ? '…' : `${newToday} new in the last 24h`} · 4 outlets, CISA + Palo Alto
           </div>
         </div>
       </motion.header>
@@ -303,22 +305,7 @@ export default function CyberPage() {
       <motion.div className="vendors" variants={listVariants} initial="hidden" animate="show">
         {VENDORS.map((v) => (
           <motion.button key={v.tag} variants={itemVariants} {...press} className={'glass vendor' + (filter === v.tag ? ' vendor--on' : '')} onClick={() => pick(v.tag)} aria-pressed={filter === v.tag}>
-            <span
-              aria-hidden="true"
-              style={{
-                width: 46,
-                height: 46,
-                borderRadius: 15,
-                display: 'grid',
-                placeItems: 'center',
-                fontWeight: 800,
-                fontSize: 15,
-                background: 'radial-gradient(circle at 30% 22%, #94A3B8, #1E293B 78%)',
-                boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -8px 12px rgba(0,0,0,0.3), 0 10px 22px -8px rgba(0,0,0,0.7)',
-              }}
-            >
-              {v.mark}
-            </span>
+            <LogoTile src={vendorLogo(v.tag)} fallback={v.mark} size={46} />
             <span style={{ fontSize: 12, fontWeight: 700 }}>{v.name}</span>
             <span className="num"><CountUp value={counts[v.tag] ?? 0} /></span>
             {(vendorKev[v.tag] ?? 0) > 0 && <span className="vendor-kev">{vendorKev[v.tag]} in KEV</span>}
@@ -364,6 +351,7 @@ export default function CyberPage() {
                   {k && <span className={'kicker' + (k.danger ? ' kicker--danger' : '')}>{k.text}</span>}
                   <span className="story-title">{it.title}</span>
                   <span className="story-meta">
+                    <MiniLogo src={sourceLogo(it.source)} />
                     {it.source} · {ago(it.published_at, now)}
                     {others > 0 && ` · +${others} source${others > 1 ? 's' : ''}`}
                   </span>
