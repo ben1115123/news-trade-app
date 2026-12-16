@@ -509,3 +509,16 @@ a { color: inherit; text-decoration: none; }
 .st-head { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
 .st-team { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-cut { border-bottom: 1px dashed rgba(103, 232, 249, 0.45); }
+
+/* ─── Live scores ─── */
+.score { position: relative; display: inline-block; }
+.score-val { display: inline-block; transform-origin: 50% 60%; }
+.score-bump { position: absolute; top: -12px; right: -14px; font-size: 11px; font-weight: 800; color: var(--bg); background: linear-gradient(180deg, #A5F3FC, #67E8F9); padding: 1px 6px; border-radius: 99px; box-shadow: 0 4px 14px -4px rgba(103, 232, 249, 0.9); pointer-events: none; letter-spacing: 0; }
+.score-bump--big { font-size: 14px; top: -16px; right: -18px; padding: 2px 8px; }
+.synced { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.synced::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--pos); box-shadow: 0 0 8px var(--pos); animation: pulse 1.6s infinite; }
+.q-now { color: var(--accent) !important; font-weight: 800; position: relative; }
+.q-now::after { content: ''; position: absolute; inset: -3px 18%; border-radius: 8px; background: rgba(103, 232, 249, 0.12); z-index: -1; animation: pulse 1.6s infinite; }
+.q-now-h { color: var(--accent) !important; }
+.qtable { position: relative; isolation: isolate; }
+.nba-hero--live { border-color: rgba(244, 63, 94, 0.3); }

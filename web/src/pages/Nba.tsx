@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import NewsList from '../components/NewsList'
 import GlassIcon from '../components/GlassIcon'
@@ -73,11 +73,16 @@ export default function NbaPage() {
   )
 }
 
+/**
+ * Reads one nba_snapshot row and keeps it current: Realtime pushes each change (the 15-second
+ * live job only writes when a score actually changes), the app re-reads when the phone wakes,
+ * and while a game is live it also polls every 20 s as a safety net.
+ */
 export function useSnapshot<T>(kind: 'scoreboard' | 'standings' | 'injuries') {
   const [data, setData] = useState<T | null>(null)
   const [updated, setUpdated] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
+  const load = useCallback(() => {
     supabase
       .from('nba_snapshot')
       .select('data,updated_at')
@@ -86,12 +91,42 @@ export function useSnapshot<T>(kind: 'scoreboard' | 'standings' | 'injuries') {
       .then(({ data, error }) => {
         if (error) setError(error.message)
         else if (data) {
-          setData(data.data as T)
-          setUpdated(data.updated_at as string)
+          setError(null)
+          setUpdated((prev) => {
+            if (prev !== data.updated_at) setData(data.data as T)
+            return data.updated_at as string
+          })
         }
       })
   }, [kind])
-  return { data, updated, error }
+
+  useEffect(() => {
+    load()
+    const ch = supabase
+      .channel(`snap-${kind}-${Math.random().toString(36).slice(2, 8)}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'nba_snapshot', filter: `kind=eq.${kind}` }, () => load())
+      .subscribe()
+    const onWake = () => document.visibilityState === 'visible' && load()
+    document.addEventListener('visibilitychange', onWake)
+    return () => {
+      supabase.removeChannel(ch)
+      document.removeEventListener('visibilitychange', onWake)
+    }
+  }, [kind, load])
+
+  const live = kind === 'scoreboard' && hasLive(data as Scoreboard | null)
+  useEffect(() => {
+    if (!live) return
+    const id = setInterval(() => document.visibilityState === 'visible' && load(), 20_000)
+    return () => clearInterval(id)
+  }, [live, load])
+
+  return { data, updated, error, live }
+}
+
+function hasLive(sb: Scoreboard | null) {
+  if (!sb) return false
+  return [...(sb.yesterday?.games ?? []), ...(sb.today?.games ?? [])].some((g) => g.state === 'in')
 }
 
 /* ─────────── helpers ─────────── */
@@ -146,6 +181,59 @@ function Headshot({ href, team, size = 46 }: { href: string | null | undefined; 
   )
 }
 
+/* ─────────── Live score ─────────── */
+
+/** A score that counts to its new value and pops with a "+2"/"+3" when it goes up. */
+function Score({ value, big = false }: { value: number | null; big?: boolean }) {
+  const prev = useRef(value)
+  const [bump, setBump] = useState<{ n: number; key: number } | null>(null)
+  useEffect(() => {
+    if (value != null && prev.current != null && value > prev.current) {
+      setBump({ n: value - prev.current, key: Date.now() })
+      const t = setTimeout(() => setBump(null), 1600)
+      prev.current = value
+      return () => clearTimeout(t)
+    }
+    prev.current = value
+  }, [value])
+  if (value == null) return <span>–</span>
+  return (
+    <span className="score">
+      <motion.span
+        key={bump?.key ?? 'base'}
+        className="score-val"
+        initial={bump ? { scale: 1.28, color: '#67E8F9', textShadow: '0 0 18px rgba(103,232,249,0.9)' } : false}
+        animate={{ scale: 1, color: 'currentColor', textShadow: '0 0 0px rgba(103,232,249,0)' }}
+        transition={{ type: 'spring', stiffness: 380, damping: 18 }}
+      >
+        {big ? <CountUp value={value} duration={0.5} /> : value}
+      </motion.span>
+      <AnimatePresence>
+        {bump && (
+          <motion.span
+            key={bump.key}
+            className={'score-bump' + (big ? ' score-bump--big' : '')}
+            initial={{ opacity: 0, y: 6, scale: 0.8 }}
+            animate={{ opacity: 1, y: -10, scale: 1 }}
+            exit={{ opacity: 0, y: -22 }}
+            transition={{ duration: 0.45, ease: EASE }}
+          >
+            +{bump.n}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </span>
+  )
+}
+
+/** "updated 8s ago" that ticks every second while a game is live. */
+function SyncedAgo({ at }: { at: string | null }) {
+  const now = useNow(1000)
+  if (!at) return null
+  const s = Math.max(0, Math.round((now - Date.parse(at)) / 1000))
+  return <span className="synced">{s < 60 ? `updated ${s}s ago` : `updated ${ago(at, now)}`}</span>
+}
+
 /* ─────────── Games ─────────── */
 
 function Games({ scores, onGo }: { scores: ReturnType<typeof useSnapshot<Scoreboard>>; onGo: (v: View) => void }) {
@@ -189,7 +277,7 @@ function Games({ scores, onGo }: { scores: ReturnType<typeof useSnapshot<Scorebo
 
   return (
     <>
-      {plan.hero && <GameHero g={plan.hero} label={plan.hero.state === 'in' ? null : 'Closest finish'} />}
+      {plan.hero && <GameHero key={plan.hero.id} g={plan.hero} updated={scores.updated} label={plan.hero.state === 'in' ? null : 'Closest finish'} />}
 
       {restLive.length > 0 && (
         <Section title="Also live">
@@ -245,7 +333,7 @@ function Section({ title, note, action, children }: { title: string; note?: stri
   )
 }
 
-function GameHero({ g, label }: { g: NbaGame; label: string | null }) {
+function GameHero({ g, label, updated }: { g: NbaGame; label: string | null; updated: string | null }) {
   const live = g.state === 'in'
   const glow = (c: string | null | undefined, x: string) => (c ? `radial-gradient(circle at ${x} 30%, ${c}55, transparent 55%)` : '')
   const bg = [glow(g.away.color, '12%'), glow(g.home.color, '88%')].filter(Boolean).join(', ')
@@ -265,11 +353,12 @@ function GameHero({ g, label }: { g: NbaGame; label: string | null }) {
         <HeroTeam s={g.away} done={g.state === 'post'} />
         <div className="hero-score">
           <div className="num">
-            <span className={g.state === 'post' && !g.away.winner ? 'dim' : ''}>{g.away.score != null ? <CountUp value={g.away.score} /> : '–'}</span>
+            <span className={g.state === 'post' && !g.away.winner ? 'dim' : ''}><Score value={g.away.score} big /></span>
             <span className="colon">:</span>
-            <span className={g.state === 'post' && !g.home.winner ? 'dim' : ''}>{g.home.score != null ? <CountUp value={g.home.score} /> : '–'}</span>
+            <span className={g.state === 'post' && !g.home.winner ? 'dim' : ''}><Score value={g.home.score} big /></span>
           </div>
           {g.state === 'post' && <div className="small muted">Won by {margin(g)}</div>}
+          {live && <SyncedAgo at={updated} />}
         </div>
         <HeroTeam s={g.home} done={g.state === 'post'} />
       </div>
@@ -304,8 +393,9 @@ function QuarterTable({ g }: { g: NbaGame }) {
         const v = ls[i]
         const other = (s === g.away ? h : a)[i]
         const won = v != null && other != null && v > other
+        const current = g.state === 'in' && i === (g.period ?? 0) - 1
         return (
-          <span key={i} className={won ? 'q-won' : v == null ? 'muted' : ''}>
+          <span key={i} className={(won ? 'q-won' : v == null ? 'muted' : '') + (current ? ' q-now' : '')}>
             {v ?? '–'}
           </span>
         )
@@ -318,7 +408,9 @@ function QuarterTable({ g }: { g: NbaGame }) {
       <div className="q-row q-head" style={{ gridTemplateColumns: cols }}>
         <span />
         {Array.from({ length: n }, (_, i) => (
-          <span key={i}>{periodName(i)}</span>
+          <span key={i} className={g.state === 'in' && i === (g.period ?? 0) - 1 ? 'q-now-h' : ''}>
+            {periodName(i)}
+          </span>
         ))}
         <span>T</span>
       </div>
@@ -379,7 +471,7 @@ function GameList({ games }: { games: NbaGame[] }) {
                 <span key={i} className={'g-side' + (i ? ' g-side--home' : '') + (done && !s.winner ? ' g-side--lost' : '')}>
                   <img className="team-logo" src={logoOf(s)} alt="" width={30} height={30} loading="lazy" />
                   <span className="g-abbr">{s.abbr}</span>
-                  <span className="g-score num">{s.score ?? '–'}</span>
+                  <span className="g-score num"><Score value={s.score} /></span>
                 </span>
               ))}
               <span className="g-status">

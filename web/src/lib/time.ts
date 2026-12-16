@@ -5,8 +5,8 @@ export function ago(iso: string | null | undefined, now = Date.now()): string {
   const t = Date.parse(iso)
   if (!Number.isFinite(t)) return '—'
   const s = Math.round((now - t) / 1000)
-  if (s < 0) return 'in ' + span(-s)
-  if (s < 45) return 'just now'
+  if (s < -60) return 'in ' + span(-s)
+  if (s < 45) return 'just now' // also covers small clock skew right after a live update
   return span(s) + ' ago'
 }
 

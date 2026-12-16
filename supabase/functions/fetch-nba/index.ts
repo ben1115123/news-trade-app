@@ -1,6 +1,8 @@
 // Stores a trimmed NBA scoreboard (yesterday, today, tomorrow in US Eastern), standings and the
 // league injury list in public.nba_snapshot. Scheduled by pg_cron every 10 minutes.
 // Each part records its run in public.feed_health.
+// ?mode=live (every 15 s, only while a game is on): refreshes yesterday + today's scoreboard and
+// writes only when something changed, so each write is a real score change pushed over Realtime.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
 const BASE = "https://site.api.espn.com/apis";
@@ -151,10 +153,54 @@ function trimInjuries(j: any) {
   return out;
 }
 
-Deno.serve(async () => {
+// JSON with sorted keys: Postgres jsonb reorders keys, so plain JSON.stringify never matches the stored copy.
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
+  if (v && typeof v === "object") {
+    return `{${Object.keys(v as Record<string, unknown>).filter((k) => (v as Record<string, unknown>)[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(v ?? null);
+}
+
+// deno-lint-ignore no-explicit-any
+async function liveUpdate(supabase: any): Promise<Response> {
+  try {
+    const bust = `&_=${Math.floor(Date.now() / 10_000)}`; // defeat stale CDN copies, at most one new URL per 10 s
+    const [yday, today, cur] = await Promise.all([
+      getJson(`${BASE}/site/v2/sports/basketball/nba/scoreboard?dates=${etDate(-1)}${bust}`),
+      getJson(`${BASE}/site/v2/sports/basketball/nba/scoreboard?dates=${etDate(0)}${bust}`),
+      supabase.from("nba_snapshot").select("data").eq("kind", "scoreboard").maybeSingle(),
+    ]);
+    const prev = cur?.data?.data ?? {};
+    const data = {
+      yesterday: { date: etDate(-1), games: (yday?.events ?? []).map(trimEvent) },
+      today: { date: etDate(0), games: (today?.events ?? []).map(trimEvent) },
+      tomorrow: prev.tomorrow ?? { date: etDate(1), games: [] },
+    };
+    const changed = stable([data.yesterday, data.today]) !== stable([prev.yesterday ?? null, prev.today ?? null]);
+    if (changed) {
+      const { error } = await supabase
+        .from("nba_snapshot")
+        .upsert({ kind: "scoreboard", data, updated_at: new Date().toISOString() });
+      if (error) throw new Error(error.message);
+      // A successful change clears any failure streak from earlier live runs.
+      await supabase.rpc("record_feed_run", { p_source: "ESPN scoreboard", p_category: "nba", p_ok: true });
+    }
+    return new Response(JSON.stringify({ ok: true, mode: "live", changed }), { headers: { "Content-Type": "application/json" } });
+  } catch (e) {
+    await supabase.rpc("record_feed_run", { p_source: "ESPN scoreboard", p_category: "nba", p_ok: false, p_error: `live: ${String(e).slice(0, 180)}` });
+    return new Response(JSON.stringify({ ok: false, mode: "live", error: String(e).slice(0, 200) }), {
+      status: 502,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+}
+
+Deno.serve(async (req) => {
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
   });
+  if (new URL(req.url).searchParams.get("mode") === "live") return liveUpdate(supabase);
   const report: Record<string, string | number> = {};
 
   try {
