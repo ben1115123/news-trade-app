@@ -1,5 +1,5 @@
-# Downloads every brand logo the app uses (stored copy + each site's candidate icons) and attaches
-# them to the run as a 7-day artifact for review. Read-only: it never writes to the repository.
+# Downloads candidate brand logos for review and pushes them to the separate `logo-audit` branch
+# (an orphan branch with only these files). It never touches main or any other branch.
 name: logo-audit
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
     paths: [.github/workflows/logo-audit.yml, design/logo-audit-domains.txt, design/logo_audit.py]
 permissions:
-  contents: read
+  contents: write # only used to push the logo-audit branch below
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -15,8 +15,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download logos
         run: python3 design/logo_audit.py design/logo-audit-domains.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: logo-audit
-          path: logo-audit
-          retention-days: 7
+      - name: Push to the logo-audit branch only
+        run: |
+          cd logo-audit
+          git init -q -b logo-audit
+          git config user.name "logo-audit bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "logo audit $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" logo-audit:logo-audit
