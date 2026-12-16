@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { LogoTile, MiniLogo } from '../components/Logo'
-import { vendorLogo, sourceLogo } from '../lib/logos'
+import { LogoTile } from '../components/Logo'
 import { companyFor } from '../lib/companies'
 import { motion } from 'motion/react'
 import { CountUp, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
-import GlassIcon, { type Tone } from '../components/GlassIcon'
+import GlassIcon from '../components/GlassIcon'
 import FeedHealthBanner from '../components/FeedHealthBanner'
 import CyberMark from '../components/CyberMark'
+import StoryList, { StorySkeleton } from '../components/StoryList'
 import { supabase } from '../supabase'
 import type { NewsItem } from '../types'
-import type { GlyphName } from '../lib/glyphs'
 import { ago } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { useSession } from '../lib/useSession'
@@ -42,22 +41,6 @@ const LABEL: Record<string, string> = {
   malware: 'Malware', phishing: 'Phishing', legal: 'Law', ai: 'AI', patch: 'Patch', vuln: 'Vuln', advisory: 'Advisory', critical: 'Critical',
 }
 const DANGER = new Set(['zero-day', 'exploited', 'kev', 'critical'])
-
-function iconFor(tags: string[]): { glyph: GlyphName; tone: Tone } {
-  const has = (t: string) => tags.includes(t)
-  if (has('zero-day')) return { glyph: 'bolt', tone: 'danger' }
-  if (has('exploited') || has('kev')) return { glyph: 'alert', tone: 'danger' }
-  if (has('ransomware')) return { glyph: 'lock', tone: 'slate' }
-  if (has('breach')) return { glyph: 'key', tone: 'slate' }
-  if (has('apt')) return { glyph: 'radar', tone: 'slate' }
-  if (has('malware')) return { glyph: 'bug', tone: 'slate' }
-  if (has('phishing')) return { glyph: 'hook', tone: 'slate' }
-  if (has('legal')) return { glyph: 'gavel', tone: 'slate' }
-  if (has('ai')) return { glyph: 'spark', tone: 'slate' }
-  if (has('patch')) return { glyph: 'check', tone: 'slate' }
-  if (has('vuln') || has('cve')) return { glyph: 'shield', tone: 'slate' }
-  return { glyph: 'doc', tone: 'slate' }
-}
 
 function kicker(tags: string[]): { text: string; danger: boolean } | null {
   const order = ['zero-day', 'exploited', 'kev', 'ransomware', 'breach', 'apt', 'malware', 'phishing', 'legal', 'ai', 'patch', 'vuln']
@@ -318,10 +301,13 @@ export default function CyberPage() {
       <motion.div className="vendors" variants={listVariants} initial="hidden" animate="show">
         {VENDORS.map((v) => (
           <motion.button key={v.tag} variants={itemVariants} {...press} className={'glass vendor' + (filter === v.tag ? ' vendor--on' : '')} onClick={() => pick(v.tag)} aria-pressed={filter === v.tag}>
-            <LogoTile src={vendorLogo(v.tag)} fallback={v.mark} size={46} />
-            <span style={{ fontSize: 12, fontWeight: 700 }}>{v.name}</span>
-            <span className="num"><CountUp value={counts[v.tag] ?? 0} /></span>
-            {(vendorKev[v.tag] ?? 0) > 0 && <span className="vendor-kev">{vendorKev[v.tag]} in KEV</span>}
+            <span className="vendor-plate">
+              <img src={`/brand/wordmarks/${v.tag}.svg`} alt={v.name} />
+            </span>
+            <span className="num vendor-n"><CountUp value={counts[v.tag] ?? 0} /></span>
+            <span className={'vendor-sub' + ((vendorKev[v.tag] ?? 0) > 0 ? ' vendor-sub--kev' : '')}>
+              {(vendorKev[v.tag] ?? 0) > 0 ? `${vendorKev[v.tag]} in KEV` : 'stories'}
+            </span>
           </motion.button>
         ))}
       </motion.div>
@@ -352,54 +338,21 @@ export default function CyberPage() {
       {error && <div className="banner banner--crit">Couldn't load stories: {error}</div>}
 
       {items.length > 0 && (
-        <motion.div key={filter} className="glass story-panel" variants={listVariants} initial="hidden" animate="show">
-          {items.map((it) => {
-            const ic = iconFor(it.tags)
-            const k = kicker(it.tags)
-            const co = companyFor(it.title, it.source)
-            const others = it.also_sources ? new Set(it.also_sources).size : 0
-            return (
-              <motion.div key={it.id} variants={itemVariants} className={'story' + (read.has(it.id) ? ' story--read' : '')}>
-                {co ? (
-                  <LogoTile src={co.logo} fallback={co.name.slice(0, 2).toUpperCase()} size={48} danger={ic.tone === 'danger'} label={co.name} />
-                ) : (
-                  <GlassIcon glyph={ic.glyph} tone={ic.tone} size={48} />
-                )}
-                <a className="story-body" href={it.url} target="_blank" rel="noopener noreferrer" onClick={() => markRead(it.id)}>
-                  {k && <span className={'kicker' + (k.danger ? ' kicker--danger' : '')}>{k.text}</span>}
-                  <span className="story-title">{it.title}</span>
-                  <span className="story-meta">
-                    <MiniLogo src={sourceLogo(it.source)} />
-                    {it.source} · {ago(it.published_at, now)}
-                    {others > 0 && ` · +${others} source${others > 1 ? 's' : ''}`}
-                  </span>
-                </a>
-                {session && (
-                  <button className={'story-save' + (saved.has(it.id) ? ' story-save--on' : '')} onClick={() => toggleSave(it.id)} aria-label={saved.has(it.id) ? 'Unsave' : 'Save'}>
-                    {saved.has(it.id) ? '★' : '☆'}
-                  </button>
-                )}
-              </motion.div>
-            )
-          })}
-        </motion.div>
+        <StoryList
+          key={filter}
+          items={items}
+          now={now}
+          kicker={kicker}
+          read={read}
+          onRead={markRead}
+          saved={session ? saved : undefined}
+          onToggleSave={session ? toggleSave : undefined}
+          lead={filter === 'all'}
+        />
       )}
 
       {!loading && !error && items.length === 0 && <p className="empty">{filter === 'saved' ? 'Nothing saved yet.' : 'No stories here yet.'}</p>}
-      {loading && items.length === 0 && (
-        <div className="glass story-panel" aria-label="Loading stories">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="story">
-              <Skeleton h={48} w={48} r={16} />
-              <div style={{ flex: 1 }}>
-                <Skeleton h={10} w="35%" />
-                <Skeleton h={15} style={{ marginTop: 8 }} />
-                <Skeleton h={10} w="50%" style={{ marginTop: 8 }} />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {loading && items.length === 0 && <StorySkeleton />}
       {loading && items.length > 0 && <p className="empty">Loading…</p>}
       {!loading && more && items.length > 0 && (
         <button className="btn btn--ghost btn--wide" style={{ marginTop: 14 }} onClick={() => load(items.length)}>

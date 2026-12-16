@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import NewsList from '../components/NewsList'
 import FeedHealthBanner from '../components/FeedHealthBanner'
-import { LogoTile, MiniLogo } from '../components/Logo'
+import StoryList, { StorySkeleton } from '../components/StoryList'
 import { CountUp, EASE, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
-import { NBA_LOGO, sourceLogo, teamLogo } from '../lib/logos'
-import { headlineTeamLogo } from '../lib/teams'
+import { NBA_LOGO, teamLogo } from '../lib/logos'
 import { supabase } from '../supabase'
 import type { Injuries, Injury, NbaGame, NbaLeader, NbaSide, NewsItem, Scoreboard, Standings, StandingTeam } from '../types'
 import { ago, klTime } from '../lib/time'
@@ -524,36 +523,16 @@ function Headlines() {
   if (items && items.length === 0) return null
   return (
     <Section title="Headlines">
-      <motion.div className="glass story-panel" variants={listVariants} initial="hidden" animate="show">
-        {!items &&
-          [0, 1, 2].map((i) => (
-            <div key={i} className="story" aria-hidden="true">
-              <Skeleton h={46} w={46} r={15} />
-              <div style={{ flex: 1 }}>
-                <Skeleton h={10} w={70} />
-                <Skeleton h={16} style={{ marginTop: 6 }} />
-              </div>
-            </div>
-          ))}
-        {items?.map((it) => {
-          const k = ['trade', 'milestone', 'injury', 'signing', 'streak'].find((t) => it.tags.includes(t))
-          const extra = it.also_sources?.length ?? 0
-          return (
-            <motion.a key={it.id} className="story" href={it.url} target="_blank" rel="noopener noreferrer" variants={itemVariants} {...press}>
-              <LogoTile src={headlineTeamLogo(it.title)} fallback="NBA" size={46} />
-              <span className="story-body">
-                {k && <span className={'kicker' + (k === 'injury' ? ' kicker--danger' : '')}>{KICK[k]}</span>}
-                <span className="story-title">{it.title}</span>
-                <span className="story-meta">
-                  <MiniLogo src={sourceLogo(it.source)} />
-                  {it.source} · {ago(it.published_at, now)}
-                  {extra > 0 && ` · +${extra} source${extra > 1 ? 's' : ''}`}
-                </span>
-              </span>
-            </motion.a>
-          )
-        })}
-      </motion.div>
+      {items ? (
+        <div className="glass st-panel">
+          <StoryList items={items} now={now} grouped={false} kicker={(tags) => {
+            const k = ['trade', 'milestone', 'injury', 'signing', 'streak'].find((t) => tags.includes(t))
+            return k ? { text: KICK[k], danger: false } : null
+          }} />
+        </div>
+      ) : (
+        <StorySkeleton rows={3} />
+      )}
     </Section>
   )
 }

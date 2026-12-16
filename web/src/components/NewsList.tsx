@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabase'
 import type { NewsItem } from '../types'
-import { ago } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { useSession } from '../lib/useSession'
-import { MiniLogo } from './Logo'
-import { sourceLogo } from '../lib/logos'
-import { headlineTeamLogo } from '../lib/teams'
+import { motion } from 'motion/react'
+import StoryList, { StorySkeleton, type Kicker } from './StoryList'
+import { tick } from './motion'
 
 type Props = {
   category: 'cyber' | 'nba'
@@ -14,6 +13,16 @@ type Props = {
 }
 
 const PAGE = 40
+
+const NBA_LABEL: Record<string, string> = {
+  trade: 'Trade', injury: 'Injury', milestone: 'Career high', result: 'Result', streak: 'Streak',
+  signing: 'Signing', rumor: 'Rumor', league: 'League',
+}
+const NBA_ORDER = ['trade', 'injury', 'milestone', 'signing', 'streak', 'rumor', 'result', 'league']
+function nbaKicker(tags: string[]): Kicker {
+  const picked = NBA_ORDER.filter((t) => tags.includes(t)).slice(0, 2)
+  return picked.length ? { text: picked.map((t) => NBA_LABEL[t]).join(' · '), danger: false } : null
+}
 const READ_KEY = (c: string) => `read:${c}`
 
 function loadRead(c: string): Set<number> {
@@ -121,65 +130,44 @@ export default function NewsList({ category, filters }: Props) {
     <>
       <div className="chips" role="tablist">
         {chips.map((c) => (
-          <button
+          <motion.button
             key={c.id}
             role="tab"
             aria-selected={filter === c.id}
             className={'chip' + (filter === c.id ? ' chip--on' : '')}
-            onClick={() => setFilter(c.id)}
+            onClick={() => {
+              tick()
+              setFilter(c.id)
+            }}
+            whileTap={{ scale: 0.94 }}
           >
+            {filter === c.id && <motion.span layoutId={`chip-${category}`} className="chip-pill" transition={{ type: 'spring', stiffness: 520, damping: 38 }} />}
             {c.label}
-          </button>
+          </motion.button>
         ))}
       </div>
 
       {error && <div className="banner banner--crit">Couldn't load news: {error}</div>}
 
-      <ul className="news">
-        {items.map((it) => (
-          <li key={it.id} className={'news-item' + (read.has(it.id) ? ' news-item--read' : '')}>
-            <a href={it.url} target="_blank" rel="noopener noreferrer" onClick={() => markRead(it.id)}>
-              <div className="news-meta">
-                {category === 'nba' && headlineTeamLogo(it.title) && <MiniLogo src={headlineTeamLogo(it.title)} size={20} round={false} />}
-                <MiniLogo src={sourceLogo(it.source)} />
-                <span className="news-source">{it.source}</span>
-                <span className="dot">·</span>
-                <span>{ago(it.published_at, now)}</span>
-              </div>
-              <h3 className="news-title">{it.title}</h3>
-              {it.summary && <p className="news-summary">{it.summary}</p>}
-              {it.also_sources && it.also_sources.length > 0 && (
-                <div className="also">
-                  Also covered by {[...new Set(it.also_sources)].join(', ')}
-                </div>
-              )}
-              {it.tags.length > 0 && (
-                <div className="news-tags">
-                  {it.tags.map((t) => (
-                    <span key={t} className={'tag tag--' + t}>
-                      {t}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </a>
-            {session && (
-              <button
-                className={'save' + (saved.has(it.id) ? ' save--on' : '')}
-                onClick={() => toggleSave(it.id)}
-                aria-label={saved.has(it.id) ? 'Unsave' : 'Save'}
-              >
-                {saved.has(it.id) ? '★' : '☆'}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {items.length > 0 && (
+        <StoryList
+          key={filter}
+          items={items}
+          now={now}
+          kicker={nbaKicker}
+          read={read}
+          onRead={markRead}
+          saved={session ? saved : undefined}
+          onToggleSave={session ? toggleSave : undefined}
+          lead={filter === 'all'}
+        />
+      )}
 
       {!loading && !error && items.length === 0 && (
         <p className="empty">{filter === 'saved' ? 'Nothing saved yet.' : 'No stories here yet.'}</p>
       )}
-      {loading && <p className="empty">Loading…</p>}
+      {loading && items.length === 0 && <StorySkeleton />}
+      {loading && items.length > 0 && <p className="empty">Loading…</p>}
       {!loading && more && items.length > 0 && (
         <button className="btn btn--ghost btn--wide" onClick={() => load(items.length)}>
           Load more
