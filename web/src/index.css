@@ -604,3 +604,25 @@ a { color: inherit; text-decoration: none; }
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 10px 22px -10px rgba(0, 0, 0, 0.8); }
 .home-brand img { width: 100%; height: 100%; display: block; }
 .page-head--brand { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+/* Opening styles: extras */
+.op-beat { transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 14px #67E8F9) drop-shadow(0 0 30px rgba(103, 232, 249, 0.6)); }
+.op-court { transform-box: fill-box; transform-origin: center; }
+.opening--arena .op-logo { transform-origin: 50% 80%; transform: perspective(700px); }
+.op-spot { position: absolute; top: -10%; width: 70vw; height: 120vh; opacity: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(180deg, rgba(186, 230, 253, 0.5), rgba(103, 232, 249, 0.12) 55%, transparent 85%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); filter: blur(6px); }
+.op-spot-l { left: -12vw; transform-origin: 50% 0; }
+.op-spot-r { right: -12vw; transform-origin: 50% 0; }
+.op-sweep { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; opacity: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent 35%, rgba(165, 243, 252, 0.35) 48%, rgba(255, 255, 255, 0.55) 50%, rgba(165, 243, 252, 0.35) 52%, transparent 65%); }
+.op-flash { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(40% 30% at 50% 46%, rgba(165, 243, 252, 0.7), transparent 70%); }
+.op-pick { display: flex; flex-direction: column; gap: 12px; }
+.op-pick-card { padding: 16px; border-radius: 22px; }
+.op-pick-card--on { box-shadow: 0 0 0 1.5px rgba(103, 232, 249, 0.6), 0 14px 30px -14px rgba(103, 232, 249, 0.4); }
+.op-pick-top { display: flex; gap: 12px; align-items: flex-start; }
+.op-pick-n { flex: none; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-family: var(--font-score); font-weight: 700; font-size: 20px; background: rgba(103, 232, 249, 0.12); color: var(--accent); }
+.op-pick-name { font-size: 17px; font-weight: 750; display: flex; align-items: center; gap: 8px; }
+.op-pick-badge { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--bg); background: var(--accent); padding: 2px 7px; border-radius: 6px; }
+.op-pick-idea { font-size: 13px; color: #A7B4C6; line-height: 1.45; margin-top: 3px; }
+.op-pick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.op-pick-actions .btn:disabled { opacity: 0.6; }

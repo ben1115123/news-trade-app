@@ -9,7 +9,8 @@ import { NBA_LOGO } from './lib/logos'
 import CyberMark from './components/CyberMark'
 import LogoCheck from './pages/LogoCheck'
 import Opening from './components/Opening'
-import { shouldPlayOpening } from './lib/opening'
+import { shouldPlayOpening, type OpeningStyle } from './lib/opening'
+import OpeningPicker from './pages/OpeningPicker'
 import BotPage from './pages/Bot'
 import CyberPage from './pages/Cyber'
 import NbaPage from './pages/Nba'
@@ -28,15 +29,16 @@ const TABS: { id: Tab; label: string; Icon: Icon }[] = [
 function readTab(): Tab {
   const h = window.location.hash.replace('#/', '')
   if (h === 'logos') return 'nba' // hidden logo-check page, shown under the NBA tab
+  if (h === 'openings') return 'today' // hidden opening picker, shown under the Home tab
   return h === 'bot' || h === 'cyber' || h === 'nba' ? h : 'today'
 }
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(readTab)
   // The opening is an overlay: the app renders and loads underneath it (components/Opening.tsx).
-  const [opening, setOpening] = useState(() => shouldPlayOpening())
+  const [opening, setOpening] = useState<boolean | OpeningStyle>(() => shouldPlayOpening())
   useEffect(() => {
-    const replay = () => setOpening(true)
+    const replay = (e: Event) => setOpening((e as CustomEvent<OpeningStyle | undefined>).detail ?? true)
     window.addEventListener('pulse:opening', replay)
     return () => window.removeEventListener('pulse:opening', replay)
   }, [])
@@ -59,7 +61,7 @@ export default function App() {
 
   return (
     <div className="shell">
-      {opening && <Opening onDone={() => setOpening(false)} />}
+      {opening && <Opening key={String(opening)} style={typeof opening === 'string' ? opening : undefined} onDone={() => setOpening(false)} />}
       <div className="backdrop" aria-hidden="true" />
       <main className="page">
         <AnimatePresence mode="wait" initial={false}>
@@ -70,7 +72,7 @@ export default function App() {
             exit={{ opacity: 0, y: -6, filter: 'blur(4px)' }}
             transition={{ duration: 0.26, ease: EASE }}
           >
-            {tab === 'today' && <TodayPage />}
+            {tab === 'today' && (window.location.hash === '#/openings' ? <OpeningPicker /> : <TodayPage />)}
             {tab === 'bot' && <BotPage />}
             {tab === 'cyber' && <CyberPage />}
             {tab === 'nba' && (window.location.hash === '#/logos' ? <LogoCheck /> : <NbaPage />)}
