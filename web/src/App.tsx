@@ -8,6 +8,8 @@ import type { Icon } from '@phosphor-icons/react'
 import { NBA_LOGO } from './lib/logos'
 import CyberMark from './components/CyberMark'
 import LogoCheck from './pages/LogoCheck'
+import Opening from './components/Opening'
+import { shouldPlayOpening } from './lib/opening'
 import BotPage from './pages/Bot'
 import CyberPage from './pages/Cyber'
 import NbaPage from './pages/Nba'
@@ -31,6 +33,13 @@ function readTab(): Tab {
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(readTab)
+  // The opening is an overlay: the app renders and loads underneath it (components/Opening.tsx).
+  const [opening, setOpening] = useState(() => shouldPlayOpening())
+  useEffect(() => {
+    const replay = () => setOpening(true)
+    window.addEventListener('pulse:opening', replay)
+    return () => window.removeEventListener('pulse:opening', replay)
+  }, [])
 
   useEffect(() => {
     const onHash = () => setTab(readTab())
@@ -50,6 +59,7 @@ export default function App() {
 
   return (
     <div className="shell">
+      {opening && <Opening onDone={() => setOpening(false)} />}
       <div className="backdrop" aria-hidden="true" />
       <main className="page">
         <AnimatePresence mode="wait" initial={false}>

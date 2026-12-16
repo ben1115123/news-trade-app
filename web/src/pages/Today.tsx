@@ -89,9 +89,14 @@ export default function TodayPage() {
 
   return (
     <>
-      <header className="page-head">
+      <header className="page-head page-head--brand">
+        <div>
         <h1>Today</h1>
         <p className="sub">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kuala_Lumpur' })}</p>
+        </div>
+        <button className="home-brand" aria-label="Pulse: replay the opening" onClick={() => window.dispatchEvent(new Event('pulse:opening'))}>
+          <img src="/icon-192.png" alt="" />
+        </button>
       </header>
 
       <BotStrip session={Boolean(session)} bot={bot} now={now} />
