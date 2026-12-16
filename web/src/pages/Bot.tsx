@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Pulse } from '@phosphor-icons/react/dist/csr/Pulse'
 import Fold from '../components/Fold'
 import Login from '../components/Login'
 import Stat from '../components/Stat'
@@ -14,8 +15,14 @@ export default function BotPage() {
   if (session === undefined) return <p className="empty">Loading…</p>
   return (
     <>
-      <header className="page-head">
-        <h1>Bot</h1>
+      <header className="cy-head">
+        <span className="bot-mark" aria-hidden="true">
+          <Pulse size={26} weight="bold" />
+        </span>
+        <div style={{ flex: 1 }}>
+          <h1>Bot</h1>
+          <div className="sub" style={{ margin: 0 }}>USDJPY v2 · {session ? 'status from the server' : 'private to your login'}</div>
+        </div>
         {session && (
           <button className="link" onClick={() => supabase.auth.signOut()}>
             Sign out

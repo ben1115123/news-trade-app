@@ -17,6 +17,8 @@ type Props = {
   lead?: boolean
   /** Group under Today / Yesterday / weekday headers. */
   grouped?: boolean
+  /** Show at most this many after the lead (Home). */
+  max?: number
 }
 
 const KL = 'Asia/Kuala_Lumpur'
@@ -34,12 +36,12 @@ const sourcesOf = (it: NewsItem) => 1 + (it.also_sources ? new Set(it.also_sourc
  * Text-first story list (after Reeder / Unread / Apple News): kicker, headline, one quiet meta line.
  * No per-row icons; the headline carries the row.
  */
-export default function StoryList({ items, now, kicker, read, onRead, saved, onToggleSave, lead = false, grouped = true }: Props) {
+export default function StoryList({ items, now, kicker, read, onRead, saved, onToggleSave, lead = false, grouped = true, max }: Props) {
   // Lead: the story most outlets are running in the last 24h (ties -> newest), if covered by 2+.
   const recent = items.filter((i) => now - Date.parse(i.published_at) < 86_400_000)
   const top = lead ? [...recent].sort((a, b) => sourcesOf(b) - sourcesOf(a) || Date.parse(b.published_at) - Date.parse(a.published_at))[0] : undefined
   const leadItem = top && sourcesOf(top) >= 2 ? top : undefined
-  const rest = leadItem ? items.filter((i) => i.id !== leadItem.id) : items
+  const rest = (leadItem ? items.filter((i) => i.id !== leadItem.id) : items).slice(0, max ?? Infinity)
 
   const groups: { key: string; items: NewsItem[] }[] = []
   for (const it of rest) {

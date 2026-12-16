@@ -42,7 +42,7 @@ const LABEL: Record<string, string> = {
 }
 const DANGER = new Set(['zero-day', 'exploited', 'kev', 'critical'])
 
-function kicker(tags: string[]): { text: string; danger: boolean } | null {
+export function kicker(tags: string[]): { text: string; danger: boolean } | null {
   const order = ['zero-day', 'exploited', 'kev', 'ransomware', 'breach', 'apt', 'malware', 'phishing', 'legal', 'ai', 'patch', 'vuln']
   const picked = order.filter((t) => tags.includes(t)).slice(0, 2)
   if (!picked.length) return null
@@ -51,7 +51,7 @@ function kicker(tags: string[]): { text: string; danger: boolean } | null {
 
 type Kev = { item: NewsItem; cve: string; product: string; name: string; due: Date | null; outlets: number }
 
-function parseKev(item: NewsItem): Omit<Kev, 'outlets'> {
+export function parseKev(item: NewsItem): Omit<Kev, 'outlets'> {
   const [cve, rest = ''] = item.title.split(/:\s(.+)/)
   const [product, name] = rest.includes(' — ') ? rest.split(' — ') : ['', rest]
   const m = (item.summary ?? '').match(/(?:Patch by|Action due)\s(\d{4}-\d{2}-\d{2})/)

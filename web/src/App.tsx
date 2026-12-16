@@ -30,7 +30,8 @@ function readTab(): Tab {
   const h = window.location.hash.replace('#/', '')
   if (h === 'logos') return 'nba' // hidden logo-check page, shown under the NBA tab
   if (h === 'openings') return 'today' // hidden opening picker, shown under the Home tab
-  return h === 'bot' || h === 'cyber' || h === 'nba' ? h : 'today'
+  if (h.startsWith('nba')) return 'nba' // includes #/nba/game/<id> and #/nba/team/<abbr>
+  return h === 'bot' || h === 'cyber' ? h : 'today'
 }
 
 export default function App() {
@@ -51,6 +52,8 @@ export default function App() {
 
   const go = (t: Tab) => {
     if (t === tab) {
+      // Re-tapping the tab leaves a sub-page (a game or team) first, then scrolls to the top
+      if (window.location.hash.replace('#/', '') !== t) window.location.hash = '/' + t
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
@@ -98,7 +101,7 @@ export default function App() {
                 transition={{ type: 'spring', stiffness: 500, damping: 26 }}
               >
                 {id === 'nba' ? (
-                  <img className="tab-logo" src={NBA_LOGO} alt="" width={23} height={23} />
+                  <span className="tab-logo tab-logo--nba"><img src={NBA_LOGO} alt="" /></span>
                 ) : id === 'cyber' ? (
                   <CyberMark size={23} className="tab-logo" />
                 ) : (

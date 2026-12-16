@@ -44,7 +44,7 @@ export function openingStyle(): OpeningStyle {
   } catch {
     /* storage blocked: default */
   }
-  return 'dribble'
+  return 'broadcast' // Ben's pick, 17 Dec 2026
 }
 
 export function setOpeningStyle(s: OpeningStyle) {

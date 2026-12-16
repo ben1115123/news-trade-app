@@ -1,253 +1,294 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { motion } from 'motion/react'
+import { CaretRight } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { LockSimple } from '@phosphor-icons/react/dist/csr/LockSimple'
+import { WarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { supabase } from '../supabase'
 import type { BotAlert, NbaGame, NewsItem, Scoreboard } from '../types'
 import { ago, klTime, num } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { useSession } from '../lib/useSession'
 import { ageMinutes, freshnessLevel, healthProblems, isProblemAlert, stateClass, useBot } from '../lib/useBot'
-import { useSnapshot } from './Nba'
-import { teamLogo } from '../lib/logos'
+import { klDay, logoOf, Score, Section, useSnapshot } from './Nba'
+import { kicker as cyberKicker, parseKev } from './Cyber'
+import { nbaKicker } from '../components/NewsList'
+import StoryList, { StorySkeleton } from '../components/StoryList'
+import { LogoTile } from '../components/Logo'
+import { companyFor } from '../lib/companies'
+import { openGame } from '../lib/route'
+import { EASE, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 
 const go = (tab: string) => () => {
+  tick()
   window.location.hash = '/' + tab
   window.scrollTo({ top: 0 })
 }
-
 const NEWS_COLS = 'id,category,source,title,url,summary,image_url,tags,published_at,also_sources'
+const KL = 'Asia/Kuala_Lumpur'
 
-type Attention = { key: string; level: 'warn' | 'crit' | 'info'; text: string; sub?: string; href?: string; tab?: string }
+type Attention = { key: string; level: 'warn' | 'crit'; text: string; sub?: string }
 
+/**
+ * Home: one glance at everything. Greeting, anything that needs Ben (bot problems only),
+ * the bot, tonight's NBA, the cyber story everyone is running, and the NBA headlines.
+ */
 export default function TodayPage() {
   const now = useNow(30_000)
   const session = useSession()
   const bot = useBot(Boolean(session), 30)
-  const [cyber, setCyber] = useState<NewsItem[]>([])
-  const [cyberHot, setCyberHot] = useState<NewsItem[]>([])
-  const [nbaNews, setNbaNews] = useState<NewsItem[]>([])
+  const [cyber, setCyber] = useState<NewsItem[] | null>(null)
+  const [kev, setKev] = useState<NewsItem | null>(null)
+  const [nbaNews, setNbaNews] = useState<NewsItem[] | null>(null)
   const scores = useSnapshot<Scoreboard>('scoreboard')
 
   useEffect(() => {
-    const since = new Date(Date.now() - 48 * 3600_000).toISOString()
+    const since = new Date(Date.now() - 72 * 3600_000).toISOString()
     supabase
       .from('news_feed')
       .select(NEWS_COLS)
       .eq('category', 'cyber')
       .neq('source', 'CISA KEV')
+      .gte('published_at', since)
       .order('published_at', { ascending: false })
-      .limit(4)
+      .limit(40)
       .then(({ data }) => setCyber((data as NewsItem[]) ?? []))
     supabase
       .from('news_feed')
       .select(NEWS_COLS)
       .eq('category', 'cyber')
-      .or('tags.cs.{kev},tags.cs.{vendor}')
+      .eq('source', 'CISA KEV')
       .gte('published_at', since)
       .order('published_at', { ascending: false })
-      .limit(3)
-      .then(({ data }) => setCyberHot((data as NewsItem[]) ?? []))
+      .limit(1)
+      .then(({ data }) => setKev(((data as NewsItem[]) ?? [])[0] ?? null))
     supabase
       .from('news_feed')
       .select(NEWS_COLS)
       .eq('category', 'nba')
-      .overlaps('tags', ['trade', 'injury', 'milestone'])
+      .overlaps('tags', ['trade', 'injury', 'milestone', 'signing', 'streak'])
       .order('published_at', { ascending: false })
       .limit(4)
       .then(({ data }) => setNbaNews((data as NewsItem[]) ?? []))
   }, [])
 
-  // ----- Needs attention -----
+  // Only the bot can "need" Ben; news has its own cards.
   const attention: Attention[] = []
   const st = bot.status
   if (bot.allowed && st) {
     const lvl = freshnessLevel(ageMinutes(st.captured_at, now))
-    if (lvl !== 'ok')
-      attention.push({ key: 'stale', level: lvl, text: `Bot status is stale (${ago(st.captured_at, now)})`, sub: 'Server may have stopped sending', tab: 'bot' })
-    for (const p of healthProblems(st.payload ?? {}, now))
-      attention.push({ key: 'h:' + p, level: p.includes('fault') ? 'crit' : 'warn', text: p, tab: 'bot' })
+    if (lvl !== 'ok') attention.push({ key: 'stale', level: lvl, text: `Bot status is stale`, sub: `Last heard ${ago(st.captured_at, now)} — the server may have stopped sending` })
+    for (const p of healthProblems(st.payload ?? {}, now)) attention.push({ key: 'h:' + p, level: p.includes('fault') ? 'crit' : 'warn', text: p })
   }
-  const dayAgo = Date.now() - 24 * 3600_000
   bot.alerts
-    .filter((a: BotAlert) => isProblemAlert(a) && Date.parse(a.sent_at) > dayAgo)
+    .filter((a: BotAlert) => isProblemAlert(a) && Date.parse(a.sent_at) > now - 24 * 3600_000)
     .slice(0, 3)
-    .forEach((a) =>
-      attention.push({ key: 'a:' + a.id, level: a.severity === 'crit' ? 'crit' : 'warn', text: a.title, sub: ago(a.sent_at, now), tab: 'bot' }),
-    )
-  cyberHot.forEach((n) =>
-    attention.push({
-      key: 'c:' + n.id,
-      level: 'info',
-      text: n.title,
-      sub: `${n.tags.includes('kev') ? 'CISA KEV' : n.source} · ${ago(n.published_at, now)}`,
-      href: n.url,
-    }),
-  )
+    .forEach((a) => attention.push({ key: 'a:' + a.id, level: a.severity === 'crit' ? 'crit' : 'warn', text: a.title, sub: ago(a.sent_at, now) }))
 
-  const games = scores.data
-    ? [...scores.data.today.games.filter((g) => g.state !== 'pre'), ...scores.data.yesterday.games.filter((g) => g.state === 'post')]
-    : []
-  const upcoming = scores.data?.today.games.filter((g) => g.state === 'pre') ?? []
+  const hour = Number(new Date(now).toLocaleString('en-GB', { hour: 'numeric', hour12: false, timeZone: KL }))
+  const hello = hour < 5 ? 'Late night' : hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening'
 
   return (
     <>
-      <header className="page-head page-head--brand">
+      <motion.header className="home-head" {...fadeUp}>
         <div>
-        <h1>Today</h1>
-        <p className="sub">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kuala_Lumpur' })}</p>
+          <div className="home-date">{new Date(now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: KL })}</div>
+          <h1 className="home-hello">{hello}, Ben</h1>
         </div>
-        <button className="home-brand" aria-label="Pulse: replay the opening" onClick={() => window.dispatchEvent(new Event('pulse:opening'))}>
+        <motion.button className="home-brand" aria-label="Pulse: replay the opening" onClick={() => window.dispatchEvent(new Event('pulse:opening'))} {...press}>
           <img src="/icon-192.png" alt="" />
-        </button>
-      </header>
+        </motion.button>
+      </motion.header>
 
-      <BotStrip session={Boolean(session)} bot={bot} now={now} />
+      {session && bot.loaded && (
+        <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}>
+          {attention.length === 0 ? (
+            <div className="home-quiet">
+              <CheckCircle size={18} weight="fill" />
+              Nothing needs you right now
+            </div>
+          ) : (
+            <motion.ul className="glass glass--danger home-attn" variants={listVariants} initial="hidden" animate="show">
+              {attention.map((a) => (
+                <motion.li key={a.key} variants={itemVariants}>
+                  <motion.button className="home-attn-row" onClick={go('bot')} {...press}>
+                    <WarningCircle size={22} weight="fill" className={'attn-ic attn-ic--' + a.level} />
+                    <span>
+                      <b>{a.text}</b>
+                      {a.sub && <em>{a.sub}</em>}
+                    </span>
+                    <CaretRight size={14} weight="bold" className="muted" />
+                  </motion.button>
+                </motion.li>
+              ))}
+            </motion.ul>
+          )}
+        </motion.div>
+      )}
 
-      <section className="section">
-        <div className="row-between">
-          <h2 className="h2">Needs attention</h2>
-        </div>
-        {attention.length === 0 ? (
-          <div className="quiet">✓ All quiet</div>
-        ) : (
-          <ul className="attn">
-            {attention.map((a) => {
-              const body = (
-                <>
-                  <span className={'attn-mark attn-mark--' + a.level}>{a.level === 'info' ? '◆' : '!'}</span>
-                  <span className="attn-text">
-                    <span className="attn-title">{a.text}</span>
-                    {a.sub && <span className="attn-sub">{a.sub}</span>}
-                  </span>
-                </>
-              )
-              return (
-                <li key={a.key} className={'attn-item attn-item--' + a.level}>
-                  {a.href ? (
-                    <a href={a.href} target="_blank" rel="noopener noreferrer">{body}</a>
-                  ) : (
-                    <button onClick={go(a.tab ?? 'bot')}>{body}</button>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
+      <BotCard session={Boolean(session)} bot={bot} now={now} />
+      <NbaCard scores={scores} now={now} />
+      <CyberCard items={cyber} kev={kev} now={now} />
 
-      <section className="section">
-        <div className="row-between">
-          <h2 className="h2">Cyber</h2>
-          <button className="link" onClick={go('cyber')}>See all →</button>
-        </div>
-        <ul className="mini">
-          {cyber.map((n) => (
-            <li key={n.id}>
-              <a href={n.url} target="_blank" rel="noopener noreferrer">
-                <span className="mini-title">{n.title}</span>
-                <span className="mini-sub">{n.source}{n.also_sources?.length ? ` +${new Set(n.also_sources).size}` : ''} · {ago(n.published_at, now)}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="section">
-        <div className="row-between">
-          <h2 className="h2">NBA</h2>
-          <button className="link" onClick={go('nba')}>See all →</button>
-        </div>
-        {games.length > 0 && (
-          <ul className="score-rows">
-            {games.slice(0, 6).map((g) => (
-              <ScoreRow key={g.id} g={g} />
-            ))}
-          </ul>
-        )}
-        {games.length === 0 && upcoming.length > 0 && (
-          <p className="sub">
-            Next tip-off {klTime(upcoming[0].date)} KL · {upcoming.length} game{upcoming.length > 1 ? 's' : ''} today
-          </p>
-        )}
-        <ul className="mini">
-          {nbaNews.map((n) => (
-            <li key={n.id}>
-              <a href={n.url} target="_blank" rel="noopener noreferrer">
-                <span className="mini-title">
-                  {n.tags.filter((t) => ['trade', 'injury', 'milestone'].includes(t)).slice(0, 1).map((t) => (
-                    <span key={t} className={'tag tag--' + t}>{t}</span>
-                  ))}{' '}
-                  {n.title}
-                </span>
-                <span className="mini-sub">{n.source}{n.also_sources?.length ? ` +${new Set(n.also_sources).size}` : ''} · {ago(n.published_at, now)}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Section title="NBA headlines" action={<button className="link" onClick={go('nba')}>NBA <CaretRight size={12} weight="bold" /></button>}>
+        {nbaNews ? nbaNews.length ? <StoryList items={nbaNews} now={now} kicker={nbaKicker} grouped={false} /> : <p className="empty">No headlines yet.</p> : <StorySkeleton rows={3} />}
+      </Section>
     </>
   )
 }
 
-function BotStrip({ session, bot, now }: { session: boolean; bot: ReturnType<typeof useBot>; now: number }) {
+function BotCard({ session, bot, now }: { session: boolean; bot: ReturnType<typeof useBot>; now: number }) {
+  const head = (right: React.ReactNode) => (
+    <div className="row-between">
+      <span className="kicker">Trading bot</span>
+      {right}
+    </div>
+  )
   if (!session)
     return (
-      <button className="card strip strip--locked" onClick={go('bot')}>
-        <span className="label">Trading bot</span>
-        <span className="strip-main">Sign in to see bot status →</span>
-      </button>
+      <motion.button className="glass home-card home-bot" onClick={go('bot')} {...fadeUp} {...press}>
+        {head(<LockSimple size={16} weight="bold" className="muted" />)}
+        <div className="home-bot-main">Sign in to see the bot</div>
+        <div className="small muted">Status and alerts stay behind your login.</div>
+      </motion.button>
     )
   if (bot.allowed === false)
     return (
-      <div className="card strip">
-        <span className="label">Trading bot</span>
-        <span className="strip-main muted">This account can't see bot data</span>
+      <div className="glass home-card home-bot">
+        {head(null)}
+        <div className="home-bot-main muted">This account can't see bot data</div>
       </div>
     )
   const st = bot.status
   if (!st)
     return (
-      <button className="card strip" onClick={go('bot')}>
-        <span className="label">Trading bot</span>
-        <span className="strip-main muted">{bot.loaded ? 'Waiting for the first status from the server' : 'Loading…'}</span>
-      </button>
+      <motion.button className="glass home-card home-bot" onClick={go('bot')} {...fadeUp} {...press}>
+        {head(<span className="home-wait"><span className="home-wait-dot" />Waiting</span>)}
+        <div className="home-bot-main">{bot.loaded ? 'No status from the server yet' : 'Loading…'}</div>
+        <div className="small muted">Shows here as soon as the server starts sending. Telegram alerts carry on as normal.</div>
+      </motion.button>
     )
   const p = st.payload ?? {}
   const lvl = freshnessLevel(ageMinutes(st.captured_at, now))
   const v = p.v2 ?? {}
+  const r = v.cum_r ?? 0
   return (
-    <button className={'card strip hero--' + lvl} onClick={go('bot')}>
-      <div className="row-between">
+    <motion.button className={'glass home-card home-bot home-bot--' + lvl} onClick={go('bot')} {...fadeUp} {...press}>
+      {head(
         <span className={'fresh-inline fresh--' + lvl}>
           <span className="fresh-dot" />
           {lvl === 'ok' ? 'Live' : 'Stale'} · {ago(st.captured_at, now)}
-        </span>
-        <span className="label">USDJPY v2</span>
+        </span>,
+      )}
+      <div className="home-bot-row">
+        <div>
+          <div className="small muted">USDJPY v2 · today</div>
+          <div className={'home-bot-state ' + stateClass(p.today?.state)}>{(p.today?.state ?? '—').replaceAll('_', ' ')}</div>
+        </div>
+        <div className={'home-bot-r num ' + (r >= 0 ? 'tone-pos' : 'tone-neg')}>{num(v.cum_r, 2, true)}R</div>
       </div>
-      <div className="strip-row">
-        <span className={'strip-state ' + stateClass(p.today?.state)}>{(p.today?.state ?? '—').replaceAll('_', ' ')}</span>
-        <span className={'strip-r ' + ((v.cum_r ?? 0) >= 0 ? 'pos' : 'neg')}>{num(v.cum_r, 2, true)}R</span>
+      <div className="home-bot-meta">
+        <span>{v.trades ?? 0}/{v.target ?? 30} trades</span>
+        <span>{v.faults ?? 0} faults</span>
+        <span>cost {num(v.median_cost_ratio, 2)}</span>
+        {p.today?.open_r != null && <span>open {num(p.today.open_r, 2, true)}R</span>}
       </div>
-      <div className="strip-meta">
-        {v.trades ?? 0}/{v.target ?? 30} trades · {v.faults ?? 0} faults · cost {num(v.median_cost_ratio, 2)}
-        {p.today?.open_r != null && <> · open {num(p.today.open_r, 2, true)}R</>}
-      </div>
-    </button>
+    </motion.button>
   )
 }
 
-function ScoreRow({ g }: { g: NbaGame }) {
-  const top = [g.away.top_scorer, g.home.top_scorer]
-    .filter(Boolean)
-    .sort((a, b) => (b!.pts ?? 0) - (a!.pts ?? 0))[0]
+function NbaCard({ scores, now }: { scores: ReturnType<typeof useSnapshot<Scoreboard>>; now: number }) {
+  const plan = useMemo(() => {
+    const d = scores.data
+    if (!d) return null
+    const seen = new Set<string>()
+    const all = [...(d.yesterday?.games ?? []), ...(d.today?.games ?? []), ...(d.tomorrow?.games ?? [])]
+      .filter((g) => (seen.has(g.id) ? false : (seen.add(g.id), true)))
+      .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))
+    const live = all.filter((g) => g.state === 'in')
+    const finals = all.filter((g) => g.state === 'post')
+    const lastDay = finals.length ? klDay(finals[finals.length - 1].date) : null
+    const results = finals.filter((g) => klDay(g.date) === lastDay)
+    const next = all.filter((g) => g.state === 'pre')
+    return { live, results, next }
+  }, [scores.data])
+  if (!plan) return null
+  const tiles = plan.live.length ? plan.live : plan.results
+  const label = plan.live.length ? `${plan.live.length} live now` : plan.results.length ? (klDay(plan.results[0].date) === klDay(new Date(now)) ? "This morning's results" : 'Latest results') : 'NBA'
   return (
-    <li className={'score-row' + (g.state === 'in' ? ' score-row--live' : '')}>
-      <span className={'score-team' + (g.away.winner ? ' win' : '')}><img className="team-logo" src={g.away.logo ?? teamLogo(g.away.abbr)} alt="" width={20} height={20} loading="lazy" />{g.away.abbr}</span>
-      <span className="mono">
-        {g.away.score ?? '–'}–{g.home.score ?? '–'}
-      </span>
-      <span className={'score-team' + (g.home.winner ? ' win' : '')}><img className="team-logo" src={g.home.logo ?? teamLogo(g.home.abbr)} alt="" width={20} height={20} loading="lazy" />{g.home.abbr}</span>
-      <span className="score-note">
-        {g.state === 'in' ? <><span className="live-dot" /> {g.detail}</> : top ? `${top.name} ${top.pts}` : g.detail}
-      </span>
-    </li>
+    <Section title="NBA" action={<button className="link" onClick={go('nba')}>All games <CaretRight size={12} weight="bold" /></button>}>
+      {tiles.length > 0 && (
+        <>
+          <div className="home-sub">
+            {plan.live.length > 0 && <span className="live-dot" />}
+            {label}
+          </div>
+          <motion.div className="home-scores" variants={listVariants} initial="hidden" animate="show">
+            {tiles.map((g) => (
+              <ScoreTile key={g.id} g={g} />
+            ))}
+          </motion.div>
+        </>
+      )}
+      {plan.next[0] && (
+        <motion.button className="glass home-next" onClick={() => (tick(), openGame(plan.next[0].id))} {...press}>
+          <span className="small muted">Next tip-off</span>
+          <span className="home-next-teams">
+            <img className="team-logo" src={logoOf(plan.next[0].away)} alt="" width={24} height={24} />
+            {plan.next[0].away.abbr}
+            <span className="muted small">@</span>
+            {plan.next[0].home.abbr}
+            <img className="team-logo" src={logoOf(plan.next[0].home)} alt="" width={24} height={24} />
+          </span>
+          <span className="num home-next-time">{klTime(plan.next[0].date)}</span>
+        </motion.button>
+      )}
+    </Section>
+  )
+}
+
+function ScoreTile({ g }: { g: NbaGame }) {
+  const done = g.state === 'post'
+  return (
+    <motion.button className={'home-tile' + (g.state === 'in' ? ' home-tile--live' : '')} variants={itemVariants} onClick={() => (tick(), openGame(g.id))} whileTap={{ scale: 0.96 }}>
+      {[g.away, g.home].map((s) => (
+        <span key={s.abbr} className={'home-tile-side' + (done && !s.winner ? ' lost' : '')}>
+          <img className="team-logo" src={logoOf(s)} alt="" width={24} height={24} loading="lazy" />
+          <b>{s.abbr}</b>
+          <span className="num">
+            <Score value={s.score} />
+          </span>
+        </span>
+      ))}
+      <span className="home-tile-st">{g.state === 'in' ? g.detail : g.detail === 'Final' ? 'Final' : g.detail}</span>
+    </motion.button>
+  )
+}
+
+function CyberCard({ items, kev, now }: { items: NewsItem[] | null; kev: NewsItem | null; now: number }) {
+  const k = kev ? parseKev(kev) : null
+  const co = kev ? companyFor(kev.title) : null
+  return (
+    <Section title="Cyber" action={<button className="link" onClick={go('cyber')}>All stories <CaretRight size={12} weight="bold" /></button>}>
+      {k && co && (
+        <motion.a className="glass glass--danger home-kev" href={kev!.url} target="_blank" rel="noopener noreferrer" {...fadeUp} {...press}>
+          <LogoTile src={co.logo} fallback={co.name.slice(0, 2).toUpperCase()} size={44} danger label={co.name} />
+          <span className="home-kev-body">
+            <span className="kicker kicker--danger">Exploited · CISA KEV · {ago(kev!.published_at, now)}</span>
+            <b>{k.product ? `${k.product} — ${k.name}` : k.name}</b>
+            <em>{k.cve}{k.due ? ` · patch by ${k.due.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : ''}</em>
+          </span>
+        </motion.a>
+      )}
+      {items ? (
+        items.length ? (
+          <StoryList items={items} now={now} kicker={cyberKicker} lead grouped={false} max={3} />
+        ) : (
+          <p className="empty">Quiet in the last three days.</p>
+        )
+      ) : (
+        <StorySkeleton rows={3} />
+      )}
+    </Section>
   )
 }

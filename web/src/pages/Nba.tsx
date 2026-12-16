@@ -1,3 +1,8 @@
+import NbaGamePage from './NbaGame'
+import { useNba, etDateForKlDay, type DayData } from '../lib/nbaApi'
+import { CaretRight } from '@phosphor-icons/react/dist/csr/CaretRight'
+import NbaTeam from './NbaTeam'
+import { nbaRoute, openGame, openTeam, type NbaRoute } from '../lib/route'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import NewsList from '../components/NewsList'
@@ -30,6 +35,26 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'table', label: 'Table' },
 ]
 
+/** Follows #/nba/game/<id> and #/nba/team/<abbr>; remembers the list's scroll so Back returns to the same spot. */
+function useNbaRoute(): NbaRoute {
+  const [route, setRoute] = useState<NbaRoute>(nbaRoute)
+  useEffect(() => {
+    const saved: { y: number } = { y: 0 }
+    const onHash = () => {
+      const next = nbaRoute()
+      setRoute((prev) => {
+        if (prev.kind === 'main' && next.kind !== 'main') saved.y = window.scrollY
+        if (next.kind === 'main' && prev.kind !== 'main') requestAnimationFrame(() => window.scrollTo({ top: saved.y }))
+        else if (next.kind !== 'main') requestAnimationFrame(() => window.scrollTo({ top: 0 }))
+        return next
+      })
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  return route
+}
+
 export default function NbaPage() {
   const [view, setView] = useState<View>('games')
   const go = (v: View) => {
@@ -39,6 +64,9 @@ export default function NbaPage() {
   }
   const scores = useSnapshot<Scoreboard>('scoreboard')
   const now = useNow()
+  const route = useNbaRoute()
+  if (route.kind === 'game') return <NbaGamePage key={route.id} id={route.id} />
+  if (route.kind === 'team') return <NbaTeam key={route.abbr} abbr={route.abbr} />
   return (
     <>
       <motion.header className="cy-head" {...fadeUp}>
@@ -131,7 +159,7 @@ function hasLive(sb: Scoreboard | null) {
 
 /* ─────────── helpers ─────────── */
 
-const klDay = (d: Date | string) => new Date(d).toLocaleDateString('en-CA', { timeZone: KL })
+export const klDay = (d: Date | string) => new Date(d).toLocaleDateString('en-CA', { timeZone: KL })
 const addDays = (key: string, n: number) => {
   const d = new Date(key + 'T00:00:00Z')
   d.setUTCDate(d.getUTCDate() + n)
@@ -144,7 +172,7 @@ function dayLabel(key: string, now: number) {
   if (key === addDays(today, -1)) return 'Yesterday'
   return new Date(key + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
-const logoOf = (s: NbaSide) => s.logo ?? teamLogo(s.abbr)
+export const logoOf = (s: NbaSide) => s.logo ?? teamLogo(s.abbr)
 const margin = (g: NbaGame) => Math.abs((g.home.score ?? 0) - (g.away.score ?? 0))
 const periodName = (i: number) => (i < 4 ? `Q${i + 1}` : i === 4 ? 'OT' : `${i - 3}OT`)
 
@@ -160,7 +188,7 @@ function headshotSrc(href: string | null | undefined) {
   }
 }
 
-function Headshot({ href, team, size = 46 }: { href: string | null | undefined; team: string; size?: number }) {
+export function Headshot({ href, team, size = 46 }: { href: string | null | undefined; team: string; size?: number }) {
   const [src, setSrc] = useState(headshotSrc(href) ?? teamLogo(team))
   const [isLogo, setIsLogo] = useState(!href)
   return (
@@ -184,7 +212,7 @@ function Headshot({ href, team, size = 46 }: { href: string | null | undefined; 
 /* ─────────── Live score ─────────── */
 
 /** A score that counts to its new value and pops with a "+2"/"+3" when it goes up. */
-function Score({ value, big = false }: { value: number | null; big?: boolean }) {
+export function Score({ value, big = false }: { value: number | null; big?: boolean }) {
   const prev = useRef(value)
   const [bump, setBump] = useState<{ n: number; key: number } | null>(null)
   useEffect(() => {
@@ -227,7 +255,7 @@ function Score({ value, big = false }: { value: number | null; big?: boolean }) 
 }
 
 /** "updated 8s ago" that ticks every second while a game is live. */
-function SyncedAgo({ at }: { at: string | null }) {
+export function SyncedAgo({ at }: { at: string | null }) {
   const now = useNow(1000)
   if (!at) return null
   const s = Math.max(0, Math.round((now - Date.parse(at)) / 1000))
@@ -236,7 +264,76 @@ function SyncedAgo({ at }: { at: string | null }) {
 
 /* ─────────── Games ─────────── */
 
+/** Any day's games: a strip of days (two weeks back, a week ahead); today keeps the live layout. */
+let pickedDay: string | null = null // survives a trip to a game page and back
 function Games({ scores, onGo }: { scores: ReturnType<typeof useSnapshot<Scoreboard>>; onGo: (v: View) => void }) {
+  const [day, setDay] = useState<string | null>(pickedDay)
+  const pick = (d: string | null) => {
+    tick()
+    pickedDay = d
+    setDay(d)
+  }
+  return (
+    <>
+      <DayStrip day={day} onPick={pick} />
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={day ?? 'now'} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.2, ease: EASE }}>
+          {day ? <DayGames day={day} /> : <GamesNow scores={scores} onGo={onGo} />}
+        </motion.div>
+      </AnimatePresence>
+    </>
+  )
+}
+
+function DayStrip({ day, onPick }: { day: string | null; onPick: (d: string | null) => void }) {
+  const today = klDay(new Date())
+  const days = useMemo(() => {
+    const out: string[] = []
+    for (let i = -14; i <= 7; i++) {
+      const d = new Date(today + 'T12:00:00Z')
+      d.setUTCDate(d.getUTCDate() + i)
+      out.push(d.toISOString().slice(0, 10))
+    }
+    return out
+  }, [today])
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    el?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [])
+  const sel = day ?? today
+  return (
+    <div className="day-strip" ref={ref} role="group" aria-label="Pick a day">
+      {days.map((d) => {
+        const dt = new Date(d + 'T12:00:00Z')
+        const on = d === sel
+        return (
+          <motion.button key={d} className={'day-chip' + (on ? ' day-chip--on' : '') + (d === today ? ' day-chip--today' : '')} aria-pressed={on} onClick={() => onPick(d === today ? null : d)} whileTap={{ scale: 0.92 }}>
+            {on && <motion.span layoutId="day-pill" className="day-pill" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
+            <span className="day-wd">{d === today ? 'Today' : dt.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}</span>
+            <span className="day-n num">{dt.getUTCDate()}</span>
+          </motion.button>
+        )
+      })}
+    </div>
+  )
+}
+
+function DayGames({ day }: { day: string }) {
+  const { data, error, loading } = useNba<DayData>(`type=day&date=${etDateForKlDay(day)}`, (d) => d.games.some((g) => g.state === 'in'))
+  const label = new Date(day + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+  if (error && !data) return <div className="banner banner--crit">Couldn't load {label}: {error}</div>
+  if (loading && !data) return <Skeleton h={320} r={22} />
+  const games = [...(data?.games ?? [])].sort((a, b) => Date.parse(a.date) - Date.parse(b.date))
+  const finals = games.filter((g) => g.state === 'post').length
+  return (
+    <Section title={label} note={games.length ? (finals === games.length ? `${games.length} results` : `${games.length} games · times in KL`) : undefined}>
+      {games.length ? <GameList games={games} /> : <p className="empty">No games on this day.</p>}
+    </Section>
+  )
+}
+
+function GamesNow({ scores, onGo }: { scores: ReturnType<typeof useSnapshot<Scoreboard>>; onGo: (v: View) => void }) {
   const now = useNow(30_000)
   const { data, error } = scores
 
@@ -289,7 +386,7 @@ function Games({ scores, onGo }: { scores: ReturnType<typeof useSnapshot<Scorebo
         <Section title={`${dayLabel(plan.nextDay, now)} · tip-offs in KL`}>
           <motion.div className="upcoming" variants={listVariants} initial="hidden" animate="show">
             {plan.upcoming.map((g) => (
-              <motion.div key={g.id} className="up-card" variants={itemVariants}>
+              <motion.button key={g.id} className="up-card" variants={itemVariants} onClick={() => (tick(), openGame(g.id))} whileTap={{ scale: 0.97 }}>
                 <div className="up-time">{klTime(g.date)}</div>
                 <div className="up-teams">
                   <img className="team-logo" src={logoOf(g.away)} alt="" width={26} height={26} loading="lazy" />
@@ -302,14 +399,14 @@ function Games({ scores, onGo }: { scores: ReturnType<typeof useSnapshot<Scorebo
                   {g.away.record ?? '–'} · {g.home.record ?? '–'}
                   {g.broadcast ? ` · ${g.broadcast}` : ''}
                 </div>
-              </motion.div>
+              </motion.button>
             ))}
           </motion.div>
         </Section>
       )}
 
       {restResults.length > 0 && plan.lastDay && (
-        <Section title={`${dayLabel(plan.lastDay, now)} · results`} note="Tap a game for quarters and leaders">
+        <Section title={`${dayLabel(plan.lastDay, now)} · results`} note="Tap a game for quarters · box score">
           <GameList games={restResults} />
         </Section>
       )}
@@ -321,7 +418,7 @@ function Games({ scores, onGo }: { scores: ReturnType<typeof useSnapshot<Scorebo
   )
 }
 
-function Section({ title, note, action, children }: { title: string; note?: string; action?: React.ReactNode; children: React.ReactNode }) {
+export function Section({ title, note, action, children }: { title: string; note?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section>
       <div className="sec-head">
@@ -372,15 +469,15 @@ function GameHero({ g, label, updated }: { g: NbaGame; label: string | null; upd
 
 function HeroTeam({ s, done }: { s: NbaSide; done: boolean }) {
   return (
-    <div className={'hero-team' + (done && !s.winner ? ' hero-team--lost' : '')}>
+    <motion.button className={'hero-team hero-team--btn' + (done && !s.winner ? ' hero-team--lost' : '')} onClick={() => (tick(), openTeam(s.abbr))} aria-label={`${s.name} team page`} {...press}>
       <img className="team-logo" src={logoOf(s)} alt="" width={58} height={58} />
       <div className="hero-abbr">{s.abbr}</div>
       <div className="small muted">{s.record ?? s.name}</div>
-    </div>
+    </motion.button>
   )
 }
 
-function QuarterTable({ g }: { g: NbaGame }) {
+export function QuarterTable({ g }: { g: NbaGame }) {
   const a = g.away.linescores ?? []
   const h = g.home.linescores ?? []
   const n = Math.max(4, a.length, h.length)
@@ -420,7 +517,7 @@ function QuarterTable({ g }: { g: NbaGame }) {
   )
 }
 
-function Leaders({ g, compact = false }: { g: NbaGame; compact?: boolean }) {
+export function Leaders({ g, compact = false }: { g: NbaGame; compact?: boolean }) {
   const one = (s: NbaSide) => {
     const p = s.leaders?.pts ?? (s.top_scorer ? { name: s.top_scorer.name, value: s.top_scorer.pts, headshot: null } : null)
     if (!p) return null
@@ -488,9 +585,20 @@ function GameList({ games }: { games: NbaGame[] }) {
                   exit={{ height: 0, opacity: 0 }}
                   transition={{ duration: 0.3, ease: EASE }}
                 >
-                  <QuarterTable g={g} />
-                  <Leaders g={g} compact />
+                  {g.state !== 'pre' && <QuarterTable g={g} />}
+                  {g.state !== 'pre' && <Leaders g={g} compact />}
                   {g.headline && <p className="hero-headline">{g.headline}</p>}
+                  <div className="g-links">
+                    {[g.away, g.home].map((s) => (
+                      <motion.button key={s.abbr} className="g-team-link" onClick={() => (tick(), openTeam(s.abbr))} {...press}>
+                        <img className="team-logo" src={logoOf(s)} alt="" width={18} height={18} />
+                        {s.abbr}
+                      </motion.button>
+                    ))}
+                    <motion.button className="g-box-link" onClick={() => (tick(), openGame(g.id))} {...press}>
+                      {g.state === 'pre' ? 'Preview' : 'Box score'} <CaretRight size={13} weight="bold" />
+                    </motion.button>
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -542,7 +650,7 @@ function Headlines() {
 type Avail = { label: string; tone: 'out' | 'doubt' | 'q' | 'prob' | 'dtd' }
 
 /** ESPN only says Out or Day-To-Day; the reporter's note usually says how likely they are to play. */
-function availability(i: Injury): Avail {
+export function availability(i: Injury): Avail {
   const n = (i.note ?? '').toLowerCase()
   if (/\bprobable\b/.test(n)) return { label: 'Probable', tone: 'prob' }
   if (/\bquestionable\b|game-time decision/.test(n)) return { label: 'Questionable', tone: 'q' }
@@ -551,7 +659,7 @@ function availability(i: Injury): Avail {
   return { label: 'Day-to-day', tone: 'dtd' }
 }
 
-function returnLabel(i: Injury, now: number) {
+export function returnLabel(i: Injury, now: number) {
   if (!i.return_date) return null
   const today = klDay(new Date(now))
   if (i.return_date <= today) return null
@@ -586,6 +694,12 @@ function InjuryRow({ i, now }: { i: Injury; now: number }) {
           <span className="inj-when">Updated {ago(i.updated, now)}</span>
         </span>
       </button>
+      {open && (
+        <motion.button className="inj-team-link" onClick={() => (tick(), openTeam(i.team))} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} {...press}>
+          <img className="team-logo" src={teamLogo(i.team)} alt="" width={18} height={18} />
+          {i.team} team page <CaretRight size={12} weight="bold" />
+        </motion.button>
+      )}
     </motion.li>
   )
 }
@@ -716,14 +830,14 @@ function TableTeaser({ onSeeAll }: { onSeeAll: () => void }) {
           <motion.div key={c.name} className="glass mini-table" variants={itemVariants}>
             <div className="kicker">{confShort(c.name)}</div>
             {c.teams.slice(0, 4).map((t, i) => (
-              <div key={t.abbr} className="mini-row">
+              <button key={t.abbr} className="mini-row" onClick={() => (tick(), openTeam(t.abbr))}>
                 <span className="muted">{t.seed ?? i + 1}</span>
                 <img className="team-logo" src={t.logo ?? teamLogo(t.abbr)} alt="" width={22} height={22} loading="lazy" />
                 <span className="mini-abbr">{t.abbr}</span>
                 <span className="mini-rec">
                   {t.wins}-{t.losses}
                 </span>
-              </div>
+              </button>
             ))}
           </motion.div>
         ))}
@@ -769,7 +883,7 @@ function StandingsView() {
         </div>
         <motion.div key={conf} variants={listVariants} initial="hidden" animate="show">
           {c?.teams.map((t: StandingTeam, i: number) => (
-            <motion.div key={t.abbr} variants={itemVariants} className={'st-row' + (i === 5 || i === 9 ? ' st-cut' : '')}>
+            <motion.button key={t.abbr} variants={itemVariants} className={'st-row st-row--btn' + (i === 5 || i === 9 ? ' st-cut' : '')} onClick={() => (tick(), openTeam(t.abbr))}>
               <span className="muted">{t.seed ?? i + 1}</span>
               <span className="st-team">
                 <img className="team-logo" src={t.logo ?? teamLogo(t.abbr)} alt="" width={24} height={24} loading="lazy" />
@@ -781,7 +895,7 @@ function StandingsView() {
               <span className="muted">{t.gb}</span>
               <span>{t.last10}</span>
               <span className={'streak ' + streakTone(t.streak)}>{t.streak}</span>
-            </motion.div>
+            </motion.button>
           ))}
         </motion.div>
       </div>

@@ -32,7 +32,13 @@ export default defineConfig({
             // Brand and team logos, player headshots: ESPN's logo CDN and the favicon service. Cache for a month.
             urlPattern: /^https:\/\/(a\.espncdn\.com\/(i\/teamlogos|i\/headshots|combiner)|www\.google\.com\/s2\/favicons|pusrdsluaexhodkziwie\.supabase\.co\/(storage\/v1\/object\/public\/logos|functions\/v1\/logo))/i,
             handler: 'CacheFirst',
-            options: { cacheName: 'logos', expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 }, cacheableResponse: { statuses: [0, 200] } },
+            options: { cacheName: 'logos', expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 30 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          {
+            // Game, team and past-day data: always try the network (live scores), fall back to the last copy offline.
+            urlPattern: /^https:\/\/pusrdsluaexhodkziwie\.supabase\.co\/functions\/v1\/nba-data/i,
+            handler: 'NetworkFirst',
+            options: { cacheName: 'nba-data', networkTimeoutSeconds: 6, expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 7 }, cacheableResponse: { statuses: [200] } },
           },
           {
             urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
