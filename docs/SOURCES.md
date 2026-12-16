@@ -18,10 +18,12 @@ Health check 2026-12-16: 48h of cron runs, 0 failures (fetch-nba 288/288, fetch-
 - balldontlie: official-ish with a key, but free tier is 5 req/min, basic endpoints only. Kept as a fallback if ESPN breaks.
 - Sportradar / SportsDataIO: paid.
 
+## Added 2026-12-16
+- ESPN injuries JSON → nba_snapshot kind `injuries` (status, body part, expected return, reporter note).
+- Quarter scores, period/clock and points/rebounds/assists leaders from the scoreboard; tomorrow's games too.
+- public.feed_health: every source records each run; the app shows a banner after 3 failed runs in a row.
+
 ## Next candidates
-- ESPN injuries JSON (site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries) for a structured injury list.
-- Game summary JSON for quarter scores and leaders on the live game card.
-- Staleness alert if a source returns errors for 3 runs in a row.
 - WithSecure / Proofpoint first-party advisories if they publish a feed.
 
 ## Logos

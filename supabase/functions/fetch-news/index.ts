@@ -192,12 +192,25 @@ Deno.serve(async () => {
     auth: { persistSession: false },
   });
 
-  const jobs: [string, Promise<Item[]>][] = [
-    ...RSS_FEEDS.map((f) => [f.source, fromRss(f)] as [string, Promise<Item[]>]),
-    ["ESPN", fromEspn()],
-    ["CISA KEV", fromKev()],
+  const jobs: [string, Category, Promise<Item[]>][] = [
+    ...RSS_FEEDS.map((f) => [f.source, f.category, fromRss(f)] as [string, Category, Promise<Item[]>]),
+    ["ESPN", "nba", fromEspn()],
+    ["CISA KEV", "cyber", fromKev()],
   ];
-  const results = await Promise.allSettled(jobs.map(([, p]) => p));
+  const results = await Promise.allSettled(jobs.map(([, , p]) => p));
+
+  // Per-source health: the app flags a source after 3 failed runs in a row.
+  await Promise.all(
+    results.map((r, i) =>
+      supabase.rpc("record_feed_run", {
+        p_source: jobs[i][0],
+        p_category: jobs[i][1],
+        p_ok: r.status === "fulfilled",
+        p_error: r.status === "rejected" ? String(r.reason).slice(0, 200) : null,
+        p_count: r.status === "fulfilled" ? r.value.length : null,
+      }),
+    ),
+  );
 
   const report: Record<string, string | number> = {};
   const seen = new Set<string>();

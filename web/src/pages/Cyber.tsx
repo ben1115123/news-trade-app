@@ -4,6 +4,7 @@ import { vendorLogo, sourceLogo } from '../lib/logos'
 import { motion } from 'motion/react'
 import { CountUp, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 import GlassIcon, { type Tone } from '../components/GlassIcon'
+import FeedHealthBanner from '../components/FeedHealthBanner'
 import { supabase } from '../supabase'
 import type { NewsItem } from '../types'
 import type { GlyphName } from '../lib/glyphs'
@@ -243,6 +244,7 @@ export default function CyberPage() {
           </div>
         </div>
       </motion.header>
+      <FeedHealthBanner category="cyber" />
 
       {!kevLoaded && (
         <div className="glass glass--hero kev" aria-hidden="true">

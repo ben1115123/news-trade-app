@@ -80,20 +80,26 @@ export type NewsItem = {
   also_urls?: string[]
 }
 
+export type NbaLeader = { name: string; value: number; headshot: string | null } | null
 export type NbaSide = {
   abbr: string
   name: string
   logo: string | null
+  color?: string | null
   score: number | null
   record: string | null
   winner: boolean
+  linescores?: number[]
   top_scorer: { name: string; pts: number } | null
+  leaders?: { pts: NbaLeader; reb: NbaLeader; ast: NbaLeader }
 }
 export type NbaGame = {
   id: string
   date: string
   state: 'pre' | 'in' | 'post'
   detail: string
+  period?: number
+  clock?: string | null
   headline: string | null
   broadcast: string | null
   home: NbaSide
@@ -102,7 +108,25 @@ export type NbaGame = {
 export type Scoreboard = {
   yesterday: { date: string; games: NbaGame[] }
   today: { date: string; games: NbaGame[] }
+  tomorrow?: { date: string; games: NbaGame[] }
 }
+export type Injury = {
+  id: string
+  team: string
+  team_name: string
+  player: string
+  short: string
+  pos: string | null
+  headshot: string | null
+  status: string
+  injury: string | null
+  detail: string | null
+  return_date: string | null
+  updated: string | null
+  note: string | null
+}
+export type Injuries = { players: Injury[]; source_updated: string | null }
+export type FeedHealth = { source: string; category: 'cyber' | 'nba'; last_run: string; last_ok: string | null; fail_streak: number; last_error: string | null }
 export type StandingTeam = {
   abbr: string
   name: string

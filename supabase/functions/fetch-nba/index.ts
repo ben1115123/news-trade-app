@@ -1,5 +1,6 @@
-// Stores a trimmed NBA scoreboard (yesterday + today, US Eastern) and standings
-// in public.nba_snapshot. Scheduled by pg_cron every 10 minutes.
+// Stores a trimmed NBA scoreboard (yesterday, today, tomorrow in US Eastern), standings and the
+// league injury list in public.nba_snapshot. Scheduled by pg_cron every 10 minutes.
+// Each part records its run in public.feed_health.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
 const BASE = "https://site.api.espn.com/apis";
@@ -35,18 +36,33 @@ function etDate(days: number): string {
 function trimEvent(e: any) {
   const comp = e?.competitions?.[0] ?? {};
   // deno-lint-ignore no-explicit-any
-  const side = (c: any) => {
+  const leader = (c: any, ...names: string[]) => {
     // deno-lint-ignore no-explicit-any
-    const pts = (c?.leaders ?? []).find((l: any) => l?.name === "points" || l?.abbreviation === "PTS");
-    const top = pts?.leaders?.[0];
+    const cat = (c?.leaders ?? []).find((l: any) => names.includes(l?.name) || names.includes(l?.abbreviation));
+    const top = cat?.leaders?.[0];
+    return top
+      ? { name: top?.athlete?.shortName ?? top?.athlete?.displayName ?? "", value: Number(top?.value), headshot: top?.athlete?.headshot ?? null }
+      : null;
+  };
+  // deno-lint-ignore no-explicit-any
+  const side = (c: any) => {
+    const pts = leader(c, "points", "PTS");
     return {
       abbr: c?.team?.abbreviation ?? "",
       name: c?.team?.shortDisplayName ?? c?.team?.displayName ?? "",
       logo: c?.team?.logo ?? null,
+      color: c?.team?.color ? `#${c.team.color}` : null,
       score: c?.score != null && c?.score !== "" ? Number(c.score) : null,
       record: c?.records?.[0]?.summary ?? null,
       winner: c?.winner === true,
-      top_scorer: top ? { name: top?.athlete?.shortName ?? top?.athlete?.displayName, pts: Number(top?.value) } : null,
+      // deno-lint-ignore no-explicit-any
+      linescores: (c?.linescores ?? []).map((l: any) => Number(l?.value ?? l?.displayValue ?? 0)),
+      top_scorer: pts ? { name: pts.name, pts: pts.value } : null,
+      leaders: {
+        pts: pts,
+        reb: leader(c, "rebounds", "REB"),
+        ast: leader(c, "assists", "AST"),
+      },
     };
   };
   // deno-lint-ignore no-explicit-any
@@ -60,6 +76,8 @@ function trimEvent(e: any) {
     date: e?.date,
     state: e?.status?.type?.state ?? "pre", // pre | in | post
     detail: e?.status?.type?.shortDetail ?? "",
+    period: Number(e?.status?.period ?? 0),
+    clock: e?.status?.displayClock ?? null,
     headline: comp?.headlines?.[0]?.shortLinkText ?? comp?.notes?.[0]?.headline ?? null,
     broadcast: comp?.broadcasts?.[0]?.names?.[0] ?? null,
     home: side(home),
@@ -104,6 +122,35 @@ function trimStandings(j: any) {
   });
 }
 
+// deno-lint-ignore no-explicit-any
+function trimInjuries(j: any) {
+  const out = [];
+  for (const team of j?.injuries ?? []) {
+    for (const inj of team?.injuries ?? []) {
+      const a = inj?.athlete ?? {};
+      const d = inj?.details ?? {};
+      out.push({
+        id: String(inj?.id ?? `${a?.displayName}-${team?.id}`),
+        team: a?.team?.abbreviation ?? "",
+        team_name: team?.displayName ?? a?.team?.displayName ?? "",
+        player: a?.displayName ?? "",
+        short: a?.shortName ?? a?.displayName ?? "",
+        pos: a?.position?.abbreviation ?? null,
+        headshot: a?.headshot?.href ?? null,
+        status: inj?.status ?? d?.fantasyStatus?.description ?? "",
+        injury: [d?.side, d?.type].filter(Boolean).join(" ") || null,
+        detail: d?.detail ?? null,
+        return_date: d?.returnDate ?? null,
+        updated: inj?.date ?? null,
+        note: typeof inj?.shortComment === "string" ? inj.shortComment.slice(0, 240) : null,
+      });
+    }
+  }
+  // newest updates first
+  out.sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+  return out;
+}
+
 Deno.serve(async () => {
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
@@ -111,18 +158,20 @@ Deno.serve(async () => {
   const report: Record<string, string | number> = {};
 
   try {
-    const [yday, today] = await Promise.all([
+    const [yday, today, tmrw] = await Promise.all([
       getJson(`${BASE}/site/v2/sports/basketball/nba/scoreboard?dates=${etDate(-1)}`),
       getJson(`${BASE}/site/v2/sports/basketball/nba/scoreboard?dates=${etDate(0)}`),
+      getJson(`${BASE}/site/v2/sports/basketball/nba/scoreboard?dates=${etDate(1)}`),
     ]);
     const data = {
       yesterday: { date: etDate(-1), games: (yday?.events ?? []).map(trimEvent) },
       today: { date: etDate(0), games: (today?.events ?? []).map(trimEvent) },
+      tomorrow: { date: etDate(1), games: (tmrw?.events ?? []).map(trimEvent) },
     };
     const { error } = await supabase
       .from("nba_snapshot")
       .upsert({ kind: "scoreboard", data, updated_at: new Date().toISOString() });
-    report.scoreboard = error ? `error: ${error.message}` : data.yesterday.games.length + data.today.games.length;
+    report.scoreboard = error ? `error: ${error.message}` : data.yesterday.games.length + data.today.games.length + data.tomorrow.games.length;
   } catch (e) {
     report.scoreboard = `error: ${String(e).slice(0, 160)}`;
   }
@@ -137,6 +186,30 @@ Deno.serve(async () => {
   } catch (e) {
     report.standings = `error: ${String(e).slice(0, 160)}`;
   }
+
+  try {
+    const inj = await getJson(`${BASE}/site/v2/sports/basketball/nba/injuries`);
+    const data = { players: trimInjuries(inj), source_updated: inj?.timestamp ?? null };
+    const { error } = await supabase
+      .from("nba_snapshot")
+      .upsert({ kind: "injuries", data, updated_at: new Date().toISOString() });
+    report.injuries = error ? `error: ${error.message}` : data.players.length;
+  } catch (e) {
+    report.injuries = `error: ${String(e).slice(0, 160)}`;
+  }
+
+  // Per-part health for the app's failing-source banner.
+  await Promise.all(
+    Object.entries(report).map(([part, v]) =>
+      supabase.rpc("record_feed_run", {
+        p_source: `ESPN ${part}`,
+        p_category: "nba",
+        p_ok: typeof v === "number",
+        p_error: typeof v === "string" ? v : null,
+        p_count: typeof v === "number" ? v : null,
+      }),
+    ),
+  );
 
   const ok = !Object.values(report).some((v) => typeof v === "string");
   return new Response(JSON.stringify({ ok, report }), {

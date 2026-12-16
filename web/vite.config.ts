@@ -29,8 +29,8 @@ export default defineConfig({
         // Only the web font is cached, so the app keeps its look offline.
         runtimeCaching: [
           {
-            // Brand and team logos: ESPN's logo CDN and the favicon service. Cache for a month.
-            urlPattern: /^https:\/\/(a\.espncdn\.com\/i\/teamlogos|www\.google\.com\/s2\/favicons)/i,
+            // Brand and team logos, player headshots: ESPN's logo CDN and the favicon service. Cache for a month.
+            urlPattern: /^https:\/\/(a\.espncdn\.com\/(i\/teamlogos|i\/headshots|combiner)|www\.google\.com\/s2\/favicons)/i,
             handler: 'CacheFirst',
             options: { cacheName: 'logos', expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 }, cacheableResponse: { statuses: [0, 200] } },
           },
