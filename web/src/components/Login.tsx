@@ -23,7 +23,7 @@ export default function Login() {
       })
       if (error) setMsg({ kind: 'err', text: error.message })
       else {
-        setMsg({ kind: 'ok', text: 'Check your email and tap the confirmation link, then come back here and sign in.' })
+        setMsg({ kind: 'ok', text: 'Check your email (and spam) for the confirmation link. Tap it, then come back here and sign in. If the link opens a page that doesn\'t load, that\'s fine: the account is confirmed.' })
         setMode('signin')
       }
     }
@@ -31,9 +31,13 @@ export default function Login() {
   }
 
   return (
-    <div className="card login">
-      <h2 className="h2">Bot status is private</h2>
-      <p className="sub">Sign in to see the trading bot. News pages work without signing in.</p>
+    <div className="glass bot-card login">
+      <h2 className="h2">{mode === 'signin' ? 'Bot status is private' : 'Create your account (once)'}</h2>
+      <p className="sub">
+        {mode === 'signin'
+          ? 'Sign in to see the trading bot. News and NBA work without signing in.'
+          : 'Use the allowlisted email and a password of 10+ characters. You will get a confirmation email; tap the link, then come back and sign in.'}
+      </p>
       <form onSubmit={submit}>
         <label className="field">
           <span>Email</span>

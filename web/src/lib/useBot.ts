@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 import type { BotAlert, BotStatusRow, StatusPayload } from '../types'
+import { faultList } from './strategies'
 
 export const STALE_WARN_MIN = 10
 export const STALE_CRIT_MIN = 30
@@ -102,7 +103,7 @@ export function healthProblems(p: StatusPayload, now: number): string[] {
   if ((h.ig_session_errors_today ?? 0) > 0) out.push(`${h.ig_session_errors_today} IG session errors today`)
   // One or two recovered drops a day are normal; flag only when it keeps happening.
   if ((h.stream_drops_today ?? 0) >= 3) out.push(`${h.stream_drops_today} stream drops today`)
-  if ((p.v2?.faults ?? 0) > 0) out.push(`${p.v2?.faults} execution fault(s) — kill rule`)
+  for (const f of faultList(p)) out.push(`${f.name}: ${f.faults} execution fault${f.faults > 1 ? 's' : ''} — kill rule`)
   if (p.calendar?.ok === false) out.push('Macro calendar needs attention')
   return out
 }

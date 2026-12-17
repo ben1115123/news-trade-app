@@ -53,6 +53,29 @@ export type StatusPayload = {
     note?: string | null
   }
   paper?: { strategies?: number; signals_today?: number }
+  /**
+   * Schema 2 (optional): one entry per strategy. When present it wins over the top-level
+   * v2 / today / last_trades, which are read as a single strategy for schema 1.
+   */
+  strategies?: StrategyStatus[]
+}
+
+export type StrategyStatus = {
+  id: string
+  name?: string
+  instrument?: string
+  mode?: 'live' | 'demo' | 'paper'
+  phase?: string
+  trades?: number
+  target?: number
+  cum_r?: number
+  mean_r?: number
+  median_cost_ratio?: number
+  cost_kill?: number
+  faults?: number
+  skips?: Record<string, number>
+  today?: NonNullable<StatusPayload['today']>
+  last_trades?: NonNullable<StatusPayload['last_trades']>
 }
 
 export type BotStatusRow = { id: number; captured_at: string; received_at: string; payload: StatusPayload }

@@ -15,7 +15,7 @@ export default function BotPage() {
         </span>
         <div style={{ flex: 1 }}>
           <h1>Bot</h1>
-          <div className="sub" style={{ margin: 0 }}>USDJPY v2 · {session ? 'status from the server' : 'private to your login'}</div>
+          <div className="sub" style={{ margin: 0 }}>{session ? 'Trading bot · status from the server' : 'Trading bot · private to your login'}</div>
         </div>
         {session && (
           <button className="link" onClick={() => supabase.auth.signOut()}>

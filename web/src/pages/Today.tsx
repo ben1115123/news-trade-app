@@ -9,7 +9,8 @@ import type { BotAlert, NbaGame, NewsItem, Scoreboard } from '../types'
 import { ago, klTime, num } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { useSession } from '../lib/useSession'
-import { ageMinutes, freshnessLevel, healthProblems, isProblemAlert, stateClass, useBot } from '../lib/useBot'
+import { ageMinutes, freshnessLevel, healthProblems, stateClass, useBot } from '../lib/useBot'
+import { isHidden, isProblem } from '../lib/botEvents'
 import { klDay, logoOf, Score, Section, useSnapshot } from './Nba'
 import { kicker as cyberKicker, parseKev } from './Cyber'
 import { nbaKicker } from '../components/NewsList'
@@ -17,6 +18,7 @@ import StoryList, { StorySkeleton } from '../components/StoryList'
 import { LogoTile } from '../components/Logo'
 import { companyFor } from '../lib/companies'
 import { openGame } from '../lib/route'
+import { strategiesOf, strategyName } from '../lib/strategies'
 import { EASE, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 
 const go = (tab: string) => () => {
@@ -81,7 +83,7 @@ export default function TodayPage() {
     for (const p of healthProblems(st.payload ?? {}, now)) attention.push({ key: 'h:' + p, level: p.includes('fault') ? 'crit' : 'warn', text: p })
   }
   bot.alerts
-    .filter((a: BotAlert) => isProblemAlert(a) && Date.parse(a.sent_at) > now - 24 * 3600_000)
+    .filter((a: BotAlert) => !isHidden(a) && isProblem(a) && Date.parse(a.sent_at) > now - 24 * 3600_000)
     .slice(0, 3)
     .forEach((a) => attention.push({ key: 'a:' + a.id, level: a.severity === 'crit' ? 'crit' : 'warn', text: a.title, sub: ago(a.sent_at, now) }))
 
@@ -170,20 +172,41 @@ function BotCard({ session, bot, now }: { session: boolean; bot: ReturnType<type
     )
   const p = st.payload ?? {}
   const lvl = freshnessLevel(ageMinutes(st.captured_at, now))
-  const v = p.v2 ?? {}
+  const list = strategiesOf(p)
+  const fresh = head(
+    <span className={'fresh-inline fresh--' + lvl}>
+      <span className="fresh-dot" />
+      {lvl === 'ok' ? 'Live' : 'Stale'} · {ago(st.captured_at, now)}
+    </span>,
+  )
+  if (list.length > 1)
+    return (
+      <motion.button className={'glass home-card home-bot home-bot--' + lvl} onClick={go('bot')} {...fadeUp} {...press}>
+        {fresh}
+        <ul className="home-strats">
+          {list.slice(0, 4).map((s) => (
+            <li key={s.id}>
+              <span className="home-strat-name">
+                <b>{strategyName(s)}</b>
+                <em>{s.trades ?? 0}/{s.target ?? 30} trades{(s.faults ?? 0) > 0 ? ` · ${s.faults} fault${(s.faults ?? 0) > 1 ? 's' : ''}` : ''}</em>
+              </span>
+              <span className={'home-strat-state ' + stateClass(s.today?.state)}>{(s.today?.state ?? '—').replaceAll('_', ' ').toLowerCase()}</span>
+              <b className={'num ' + ((s.cum_r ?? 0) >= 0 ? 'tone-pos' : 'tone-neg')}>{num(s.cum_r, 2, true)}R</b>
+            </li>
+          ))}
+        </ul>
+        {list.length > 4 && <div className="small muted">+{list.length - 4} more</div>}
+      </motion.button>
+    )
+  const v = list[0] ?? { id: 'v2' }
   const r = v.cum_r ?? 0
   return (
     <motion.button className={'glass home-card home-bot home-bot--' + lvl} onClick={go('bot')} {...fadeUp} {...press}>
-      {head(
-        <span className={'fresh-inline fresh--' + lvl}>
-          <span className="fresh-dot" />
-          {lvl === 'ok' ? 'Live' : 'Stale'} · {ago(st.captured_at, now)}
-        </span>,
-      )}
+      {fresh}
       <div className="home-bot-row">
         <div>
-          <div className="small muted">USDJPY v2 · today</div>
-          <div className={'home-bot-state ' + stateClass(p.today?.state)}>{(p.today?.state ?? '—').replaceAll('_', ' ')}</div>
+          <div className="small muted">{strategyName(v)} · today</div>
+          <div className={'home-bot-state ' + stateClass(v.today?.state)}>{(v.today?.state ?? '—').replaceAll('_', ' ')}</div>
         </div>
         <div className={'home-bot-r num ' + (r >= 0 ? 'tone-pos' : 'tone-neg')}>{num(v.cum_r, 2, true)}R</div>
       </div>
@@ -191,7 +214,7 @@ function BotCard({ session, bot, now }: { session: boolean; bot: ReturnType<type
         <span>{v.trades ?? 0}/{v.target ?? 30} trades</span>
         <span>{v.faults ?? 0} faults</span>
         <span>cost {num(v.median_cost_ratio, 2)}</span>
-        {p.today?.open_r != null && <span>open {num(p.today.open_r, 2, true)}R</span>}
+        {v.today?.open_r != null && <span>open {num(v.today.open_r, 2, true)}R</span>}
       </div>
     </motion.button>
   )

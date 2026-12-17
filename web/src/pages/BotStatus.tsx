@@ -9,7 +9,8 @@ import { Info } from '@phosphor-icons/react/dist/csr/Info'
 import { Pause } from '@phosphor-icons/react/dist/csr/Pause'
 import { Siren } from '@phosphor-icons/react/dist/csr/Siren'
 import { WarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle'
-import type { BotAlert, StatusPayload } from '../types'
+import type { BotAlert, StatusPayload, StrategyStatus } from '../types'
+import { faultList, strategiesOf, strategyName } from '../lib/strategies'
 import { ago, klDateTime, klTime, num, until } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { ageMinutes, freshnessLevel, healthProblems, useBot } from '../lib/useBot'
@@ -42,26 +43,74 @@ export default function BotStatus({ email }: { email: string }) {
   if (error) return <div className="banner banner--crit">Couldn't load bot status: {error}</div>
 
   const p: StatusPayload = status?.payload ?? {}
-  const faults = p.v2?.faults ?? 0
+  return <Loaded p={p} status={status} alerts={alerts} now={now} />
+}
+
+const PICK_KEY = 'pulse_strategy'
+function Loaded({ p, status, alerts, now }: { p: StatusPayload; status: { captured_at: string; payload: StatusPayload } | null; alerts: BotAlert[]; now: number }) {
+  const list = strategiesOf(p)
+  const [pick, setPick] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(PICK_KEY)
+    } catch {
+      return null
+    }
+  })
+  const cur = list.find((x) => x.id === pick) ?? list[0] ?? null
+  const choose = (id: string) => {
+    tick()
+    setPick(id)
+    try {
+      localStorage.setItem(PICK_KEY, id)
+    } catch {
+      /* private mode: just don't remember */
+    }
+  }
+  const many = list.length > 1
   return (
     <>
-      {faults > 0 && <FaultBanner faults={faults} />}
-      {status ? <DayHero p={p} captured={status.captured_at} now={now} /> : <Waiting />}
+      {faultList(p).map((f) => (
+        <FaultBanner key={f.name} name={many ? f.name : null} faults={f.faults} />
+      ))}
+      {many && <StrategySwitch list={list} cur={cur!.id} onPick={choose} />}
+      {status && cur ? <DayHero s={cur} captured={status.captured_at} now={now} many={many} /> : <Waiting />}
       {status && <Problems p={p} now={now} />}
-      {status && <V2Card p={p} />}
+      {cur && <V2Card s={cur} />}
       <Senders list={senderHealth(alerts, status, now)} now={now} />
-      <Feed alerts={alerts} now={now} />
-      {status && <Details p={p} now={now} />}
+      <Feed alerts={alerts} now={now} strategy={many ? cur : null} names={many ? Object.fromEntries(list.map((x) => [x.id, strategyName(x)])) : null} />
+      {status && <Details p={p} s={cur} now={now} />}
     </>
   )
 }
 
-function FaultBanner({ faults }: { faults: number }) {
+function StrategySwitch({ list, cur, onPick }: { list: StrategyStatus[]; cur: string; onPick: (id: string) => void }) {
+  return (
+    <div className="bot-switch" role="tablist" aria-label="Strategy">
+      {list.map((x) => {
+        const st = dayStep(x.today?.state)
+        const tone = (x.faults ?? 0) > 0 || st.end === 'fault' ? 'crit' : st.code === 'IN POSITION' || st.code === 'EXITING' ? 'pos' : st.end === 'skip' || st.index < 0 ? 'idle' : 'ok'
+        return (
+          <motion.button key={x.id} role="tab" aria-selected={x.id === cur} className={'bot-switch-btn' + (x.id === cur ? ' on' : '')} onClick={() => onPick(x.id)} whileTap={{ scale: 0.95 }}>
+            {x.id === cur && <motion.span layoutId="strat-pill" className="bot-switch-pill" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
+            <span className={'bot-switch-dot bot-switch-dot--' + tone} />
+            <span className="bot-switch-txt">
+              <b>{strategyName(x)}</b>
+              <em>{[x.mode && x.mode !== 'live' ? x.mode : null, x.today?.state ? sentence(x.today.state.replaceAll('_', ' ')) : null].filter(Boolean).join(' · ') || '—'}</em>
+            </span>
+          </motion.button>
+        )
+      })}
+    </div>
+  )
+}
+
+function FaultBanner({ faults, name }: { faults: number; name: string | null }) {
   return (
     <motion.div className="glass glass--danger bot-fault" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 28 }}>
       <Siren size={30} weight="fill" />
       <div>
         <b>
+          {name ? `${name}: ` : ''}
           {faults} execution fault{faults > 1 ? 's' : ''}
         </b>
         <span>Phase 1 kill rule: stop and review before the next Asian day.</span>
@@ -90,9 +139,9 @@ function Waiting() {
   )
 }
 
-function DayHero({ p, captured, now }: { p: StatusPayload; captured: string; now: number }) {
+function DayHero({ s, captured, now, many }: { s: StrategyStatus; captured: string; now: number; many: boolean }) {
   const level = freshnessLevel(ageMinutes(captured, now))
-  const t = p.today ?? {}
+  const t = s.today ?? {}
   const st = dayStep(t.state)
   const inPos = st.code === 'IN POSITION' || st.code === 'EXITING'
   const label = st.end === 'skip' ? 'No trade today' : st.end === 'fault' ? st.code : st.code === 'UNKNOWN' ? '—' : sentence(st.code)
@@ -104,7 +153,9 @@ function DayHero({ p, captured, now }: { p: StatusPayload; captured: string; now
           <span className="fresh-dot" />
           {level === 'ok' ? 'Live' : 'Stale'} · {ago(captured, now)}
         </span>
-        <span className="small muted">FX day {t.fx_day ? fmtDay(t.fx_day) : '—'}</span>
+        <span className="small muted">
+          {many ? `${s.instrument ?? strategyName(s)} · ` : ''}FX day {t.fx_day ? fmtDay(t.fx_day) : '—'}
+        </span>
       </div>
       {level !== 'ok' && <p className={'hero-warn hero-warn--' + level}>No update for {ago(captured, now).replace(' ago', '')}: the server may have stopped sending.</p>}
 
@@ -186,8 +237,7 @@ function Problems({ p, now }: { p: StatusPayload; now: number }) {
   )
 }
 
-function V2Card({ p }: { p: StatusPayload }) {
-  const v = p.v2 ?? {}
+function V2Card({ s: v }: { s: StrategyStatus }) {
   const n = v.trades ?? 0
   const target = v.target ?? 30
   const kill = v.cost_kill ?? 2
@@ -197,7 +247,7 @@ function V2Card({ p }: { p: StatusPayload }) {
   return (
     <section className="section">
       <div className="sec-head">
-        <h2 className="h2">v2 measurement</h2>
+        <h2 className="h2">{v.id === 'v2' ? 'v2 measurement' : `${strategyName(v)} measurement`}</h2>
         <span className="sec-note">{v.phase ?? 'Phase 1'}</span>
       </div>
       <div className="glass bot-card">
@@ -266,19 +316,22 @@ function Senders({ list, now }: { list: SenderHealth[]; now: number }) {
 
 type Filter = 'all' | 'trades' | 'problems' | 'daily'
 
-function Feed({ alerts, now }: { alerts: BotAlert[]; now: number }) {
+function Feed({ alerts, now, strategy, names }: { alerts: BotAlert[]; now: number; strategy: StrategyStatus | null; names: Record<string, string> | null }) {
   const [filter, setFilter] = useState<Filter>('all')
   const shown = useMemo(
     () =>
       alerts.filter((a) => {
         if (isHidden(a)) return false
+        // With several strategies, show the picked one's messages plus system-wide ones (no strategy tag).
+        const tag = fstr(a, 'strategy')
+        if (strategy && tag && tag !== strategy.id) return false
         const t = eventType(a)
         if (filter === 'trades') return t === 'trade.opened' || t === 'trade.closed' || t === 'day.skip'
         if (filter === 'daily') return t === 'summary.daily'
         if (filter === 'problems') return isProblem(a)
         return true
       }),
-    [alerts, filter],
+    [alerts, filter, strategy],
   )
   const groups = useMemo(() => {
     const out: { day: string; items: BotAlert[] }[] = []
@@ -293,7 +346,7 @@ function Feed({ alerts, now }: { alerts: BotAlert[]; now: number }) {
     <section className="section">
       <div className="sec-head">
         <h2 className="h2">Messages</h2>
-        <span className="sec-note">Same events as Telegram</span>
+        <span className="sec-note">{strategy ? `${strategyName(strategy)} + system` : 'Same events as Telegram'}</span>
       </div>
       <div className="chips">
         {(
@@ -327,7 +380,7 @@ function Feed({ alerts, now }: { alerts: BotAlert[]; now: number }) {
             </div>
             <motion.ul className="bot-msgs" variants={listVariants} initial="hidden" animate="show">
               {g.items.map((a) => (
-                <Message key={a.id} a={a} now={now} />
+                <Message key={a.id} a={a} now={now} tag={names && !fstr(a, 'strategy') ? 'System' : null} />
               ))}
             </motion.ul>
           </div>
@@ -338,7 +391,7 @@ function Feed({ alerts, now }: { alerts: BotAlert[]; now: number }) {
 }
 
 /** One Telegram-style message. Each type gets its own layout; tap to see the exact Telegram text. */
-function Message({ a }: { a: BotAlert; now: number }) {
+function Message({ a, tag }: { a: BotAlert; now: number; tag?: string | null }) {
   const [open, setOpen] = useState(false)
   const t = eventType(a)
   const time = klTime(a.sent_at)
@@ -474,6 +527,7 @@ function Message({ a }: { a: BotAlert; now: number }) {
           )}
         </AnimatePresence>
         <div className="msg-foot">
+          {tag && <span className="msg-tag">{tag}</span>}
           {canOpen && (
             <span className="msg-more">
               {open ? 'Hide' : a.telegram_text ? 'Telegram text' : 'Full text'} <CaretDown size={11} weight="bold" style={{ transform: open ? 'rotate(180deg)' : undefined }} />
@@ -497,17 +551,18 @@ function Kv({ k, v }: { k: string; v: string }) {
   )
 }
 
-function Details({ p, now }: { p: StatusPayload; now: number }) {
+function Details({ p, s, now }: { p: StatusPayload; s: StrategyStatus | null; now: number }) {
+  const trades = s?.last_trades ?? []
   const [open, setOpen] = useState<string | null>(null)
   const h = p.health ?? {}
   const rows: { key: string; title: string; summary: string; content: React.ReactNode }[] = [
     {
       key: 'trades',
       title: 'Recent trades',
-      summary: p.last_trades?.[0]?.r != null ? `last ${num(p.last_trades[0].r, 2, true)}R` : '—',
+      summary: trades[0]?.r != null ? `last ${num(trades[0].r, 2, true)}R` : '—',
       content: (
         <ul className="bot-trades">
-          {(p.last_trades ?? []).map((r, i) => (
+          {trades.map((r, i) => (
             <li key={i}>
               <span className="small muted">{r.fx_day ? fmtDay(r.fx_day) : '—'}</span>
               <span className={'msg-side msg-side--' + (sideOfText(r.side) ?? 'x').toLowerCase()}>{sideOfText(r.side) ?? '—'}</span>
@@ -516,7 +571,7 @@ function Details({ p, now }: { p: StatusPayload; now: number }) {
               <b className={'num ' + ((r.r ?? 0) >= 0 ? 'tone-pos' : 'tone-neg')}>{num(r.r, 2, true)}R</b>
             </li>
           ))}
-          {!p.last_trades?.length && <li className="small muted">No trades yet.</li>}
+          {!trades.length && <li className="small muted">No trades yet.</li>}
         </ul>
       ),
     },
