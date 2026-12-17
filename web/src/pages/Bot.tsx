@@ -2,10 +2,21 @@ import { Pulse } from '@phosphor-icons/react/dist/csr/Pulse'
 import Login from '../components/Login'
 import { supabase } from '../supabase'
 import { useSession } from '../lib/useSession'
+import { useEffect, useState } from 'react'
 import BotStatus from './BotStatus'
+import BotDemo from './BotDemo'
+
+const isDemo = () => window.location.hash.startsWith('#/bot/demo')
 
 export default function BotPage() {
   const session = useSession()
+  const [demo, setDemo] = useState(isDemo)
+  useEffect(() => {
+    const on = () => setDemo(isDemo())
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  if (demo) return <BotDemo />
   if (session === undefined) return <p className="empty">Loading…</p>
   return (
     <>

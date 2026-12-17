@@ -47,7 +47,7 @@ export default function BotStatus({ email }: { email: string }) {
 }
 
 const PICK_KEY = 'pulse_strategy'
-function Loaded({ p, status, alerts, now }: { p: StatusPayload; status: { captured_at: string; payload: StatusPayload } | null; alerts: BotAlert[]; now: number }) {
+export function Loaded({ p, status, alerts, now }: { p: StatusPayload; status: { captured_at: string; payload: StatusPayload } | null; alerts: BotAlert[]; now: number }) {
   const list = strategiesOf(p)
   const [pick, setPick] = useState<string | null>(() => {
     try {
@@ -134,6 +134,9 @@ function Waiting() {
         The day state, levels and v2 progress appear here once the status pusher on the VPS starts sending. Telegram carries on as normal in the
         meantime.
       </p>
+      <a className="link" href="#/bot/demo">
+        See how it looks with sample data
+      </a>
       <Stepper state={undefined} />
     </motion.div>
   )

@@ -967,3 +967,6 @@ button.up-card { text-align: left; color: inherit; font: inherit; }
 .login .btn--wide { height: 48px; font-weight: 800; margin-top: 6px; }
 .login > .link { display: block; margin: 14px auto 2px; }
 .login .banner { margin-top: 12px; }
+.demo-banner { display: flex; gap: 10px; align-items: center; padding: 10px 14px; margin-bottom: 12px; border-radius: 16px; font-size: 13px; color: #FDE68A; background: rgba(253, 230, 138, 0.08); border: 1px dashed rgba(253, 230, 138, 0.4); }
+.demo-banner svg { flex: none; }
+.login-demo { margin-top: 2px !important; color: var(--muted) !important; font-size: 13px; }

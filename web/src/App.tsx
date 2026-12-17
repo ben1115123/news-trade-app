@@ -31,7 +31,8 @@ function readTab(): Tab {
   if (h === 'logos') return 'nba' // hidden logo-check page, shown under the NBA tab
   if (h === 'openings') return 'today' // hidden opening picker, shown under the Home tab
   if (h.startsWith('nba')) return 'nba' // includes #/nba/game/<id> and #/nba/team/<abbr>
-  return h === 'bot' || h === 'cyber' ? h : 'today'
+  if (h.startsWith('bot')) return 'bot' // includes #/bot/demo
+  return h === 'cyber' ? h : 'today'
 }
 
 export default function App() {

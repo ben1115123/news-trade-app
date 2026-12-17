@@ -62,6 +62,9 @@ export default function Login() {
       <button className="link" onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}>
         {mode === 'signin' ? 'First time? Create your account' : 'Have an account? Sign in'}
       </button>
+      <a className="link login-demo" href="#/bot/demo">
+        See how it looks with sample data
+      </a>
     </div>
   )
 }
