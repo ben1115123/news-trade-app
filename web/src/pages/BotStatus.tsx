@@ -1,0 +1,603 @@
+import { useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { ArrowDownRight } from '@phosphor-icons/react/dist/csr/ArrowDownRight'
+import { ArrowUpRight } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
+import { CalendarBlank } from '@phosphor-icons/react/dist/csr/CalendarBlank'
+import { CaretDown } from '@phosphor-icons/react/dist/csr/CaretDown'
+import { ChartLineUp } from '@phosphor-icons/react/dist/csr/ChartLineUp'
+import { Info } from '@phosphor-icons/react/dist/csr/Info'
+import { Pause } from '@phosphor-icons/react/dist/csr/Pause'
+import { Siren } from '@phosphor-icons/react/dist/csr/Siren'
+import { WarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import type { BotAlert, StatusPayload } from '../types'
+import { ago, klDateTime, klTime, num, until } from '../lib/time'
+import { useNow } from '../lib/useNow'
+import { ageMinutes, freshnessLevel, healthProblems, useBot } from '../lib/useBot'
+import { DAY_STEPS, SKIP_TEXT, dayStep, eventType, fnum, fstr, isHidden, isProblem, rOf, senderHealth, sideOf, type SenderHealth } from '../lib/botEvents'
+import { CountUp, EASE, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
+
+const KL = 'Asia/Kuala_Lumpur'
+
+export default function BotStatus({ email }: { email: string }) {
+  const now = useNow(15_000)
+  const { allowed, status, alerts, loaded, error } = useBot(true, 120)
+
+  if (allowed === null || (allowed && !loaded))
+    return (
+      <>
+        <Skeleton h={220} r={24} />
+        <div style={{ height: 12 }} />
+        <Skeleton h={120} r={22} />
+      </>
+    )
+  if (!allowed)
+    return (
+      <div className="glass bot-card">
+        <h2 className="h2">No access</h2>
+        <p className="sub">
+          Signed in as <b>{email}</b>, but this account isn't on the allowlist for bot data.
+        </p>
+      </div>
+    )
+  if (error) return <div className="banner banner--crit">Couldn't load bot status: {error}</div>
+
+  const p: StatusPayload = status?.payload ?? {}
+  const faults = p.v2?.faults ?? 0
+  return (
+    <>
+      {faults > 0 && <FaultBanner faults={faults} />}
+      {status ? <DayHero p={p} captured={status.captured_at} now={now} /> : <Waiting />}
+      {status && <Problems p={p} now={now} />}
+      {status && <V2Card p={p} />}
+      <Senders list={senderHealth(alerts, status, now)} now={now} />
+      <Feed alerts={alerts} now={now} />
+      {status && <Details p={p} now={now} />}
+    </>
+  )
+}
+
+function FaultBanner({ faults }: { faults: number }) {
+  return (
+    <motion.div className="glass glass--danger bot-fault" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 28 }}>
+      <Siren size={30} weight="fill" />
+      <div>
+        <b>
+          {faults} execution fault{faults > 1 ? 's' : ''}
+        </b>
+        <span>Phase 1 kill rule: stop and review before the next Asian day.</span>
+      </div>
+    </motion.div>
+  )
+}
+
+function Waiting() {
+  return (
+    <motion.div className="glass glass--hero bot-hero" {...fadeUp}>
+      <div className="row-between">
+        <span className="kicker">Today · USDJPY v2</span>
+        <span className="home-wait">
+          <span className="home-wait-dot" />
+          Waiting
+        </span>
+      </div>
+      <h2 className="bot-wait-title">No status from the server yet</h2>
+      <p className="sub" style={{ margin: 0 }}>
+        The day state, levels and v2 progress appear here once the status pusher on the VPS starts sending. Telegram carries on as normal in the
+        meantime.
+      </p>
+      <Stepper state={undefined} />
+    </motion.div>
+  )
+}
+
+function DayHero({ p, captured, now }: { p: StatusPayload; captured: string; now: number }) {
+  const level = freshnessLevel(ageMinutes(captured, now))
+  const t = p.today ?? {}
+  const st = dayStep(t.state)
+  const inPos = st.code === 'IN POSITION' || st.code === 'EXITING'
+  const label = st.end === 'skip' ? 'No trade today' : st.end === 'fault' ? st.code : st.code === 'UNKNOWN' ? '—' : sentence(st.code)
+  return (
+    <motion.section className={'glass glass--hero bot-hero bot-hero--' + level + (st.end === 'fault' ? ' bot-hero--fault' : '')} {...fadeUp}>
+      <span className="hero-glow" aria-hidden="true" />
+      <div className="row-between">
+        <span className={'fresh-inline fresh--' + level}>
+          <span className="fresh-dot" />
+          {level === 'ok' ? 'Live' : 'Stale'} · {ago(captured, now)}
+        </span>
+        <span className="small muted">FX day {t.fx_day ? fmtDay(t.fx_day) : '—'}</span>
+      </div>
+      {level !== 'ok' && <p className={'hero-warn hero-warn--' + level}>No update for {ago(captured, now).replace(' ago', '')}: the server may have stopped sending.</p>}
+
+      <div className="bot-state-row">
+        <div>
+          <div className={'bot-state' + (st.end === 'fault' ? ' bot-state--fault' : inPos ? ' bot-state--pos' : '')}>{label}</div>
+          {st.end === 'skip' && <div className="sub" style={{ margin: '2px 0 0' }}>{SKIP_TEXT[st.code] ?? st.code}</div>}
+          {t.next_event?.label && st.end !== 'skip' && (
+            <div className="sub" style={{ margin: '2px 0 0' }}>
+              {t.next_event.label} {klTime(t.next_event.at)} KL · {until(t.next_event.at, now)}
+            </div>
+          )}
+        </div>
+        {t.open_r != null && (
+          <div className={'bot-open num ' + (t.open_r >= 0 ? 'tone-pos' : 'tone-neg')}>
+            {num(t.open_r, 2, true)}R<span>open</span>
+          </div>
+        )}
+      </div>
+
+      <Stepper state={t.state} />
+
+      {(t.range_high != null || t.entry != null) && (
+        <div className="bot-levels">
+          {t.range_high != null && <Level label="Range high" v={t.range_high} />}
+          {t.range_low != null && <Level label="Range low" v={t.range_low} />}
+          {t.side && <Level label="Side" text={t.side} />}
+          {t.entry != null && <Level label="Entry" v={t.entry} />}
+          {t.stop != null && <Level label="Stop" v={t.stop} />}
+          {t.target != null && <Level label="Target" v={t.target} />}
+        </div>
+      )}
+      {t.note && <p className="bot-note">{t.note}</p>}
+    </motion.section>
+  )
+}
+
+function Level({ label, v, text }: { label: string; v?: number | null; text?: string }) {
+  return (
+    <div className="bot-level">
+      <span>{label}</span>
+      <b className="num">{text ?? num(v, 3)}</b>
+    </div>
+  )
+}
+
+function Stepper({ state }: { state?: string }) {
+  const st = dayStep(state)
+  const names = ['Collecting', 'Armed', 'In position', 'Exiting', st.end === 'skip' ? 'Skipped' : st.end === 'fault' ? 'Fault' : 'Closed']
+  return (
+    <ol className="bot-steps" aria-label="Day progress">
+      {DAY_STEPS.map((_, i) => {
+        const done = st.end === 'skip' ? i === 4 : i < st.index || (i === 4 && st.end === 'normal')
+        const cur = st.end === 'skip' ? i === 4 : i === st.index && st.end !== 'normal'
+        const cls = 'bot-step' + (done ? ' done' : '') + (cur ? ' cur' : '') + (st.end === 'fault' && cur ? ' fault' : '') + (st.end === 'skip' && i < 4 ? ' skipped' : '')
+        return (
+          <li key={i} className={cls}>
+            <span className="bot-step-dot">{cur && <motion.span layoutId="step-ring" className="bot-step-ring" />}</span>
+            <span className="bot-step-name">{names[i]}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function Problems({ p, now }: { p: StatusPayload; now: number }) {
+  const list = healthProblems(p, now).filter((x) => !x.includes('execution fault'))
+  if (!list.length) return null
+  return (
+    <motion.ul className="glass bot-problems" variants={listVariants} initial="hidden" animate="show">
+      {list.map((x) => (
+        <motion.li key={x} variants={itemVariants}>
+          <WarningCircle size={18} weight="fill" />
+          {x}
+        </motion.li>
+      ))}
+    </motion.ul>
+  )
+}
+
+function V2Card({ p }: { p: StatusPayload }) {
+  const v = p.v2 ?? {}
+  const n = v.trades ?? 0
+  const target = v.target ?? 30
+  const kill = v.cost_kill ?? 2
+  const cost = v.median_cost_ratio
+  const costPct = cost != null ? Math.min(100, (cost / kill) * 100) : 0
+  const skips = Object.entries(v.skips ?? {}).filter(([, c]) => c > 0)
+  return (
+    <section className="section">
+      <div className="sec-head">
+        <h2 className="h2">v2 measurement</h2>
+        <span className="sec-note">{v.phase ?? 'Phase 1'}</span>
+      </div>
+      <div className="glass bot-card">
+        <div className="bot-v2-top">
+          <div>
+            <div className="bot-big num">
+              <CountUp value={n} />
+              <span className="muted">/{target}</span>
+            </div>
+            <div className="small muted">trades measured</div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div className={'bot-big num ' + ((v.cum_r ?? 0) >= 0 ? 'tone-pos' : 'tone-neg')}>
+              <CountUp value={v.cum_r ?? 0} decimals={2} prefix={(v.cum_r ?? 0) > 0 ? '+' : ''} />R
+            </div>
+            <div className="small muted">cumulative · mean {num(v.mean_r, 2, true)}R</div>
+          </div>
+        </div>
+        <div className="bot-bar">
+          <motion.span initial={{ width: 0 }} animate={{ width: `${Math.min(100, (n / target) * 100)}%` }} transition={{ duration: 0.8, ease: EASE }} />
+        </div>
+        <div className="row-between bot-cost-head">
+          <span className="small muted">Median cost ratio</span>
+          <span className="num">
+            {num(cost, 2)} <span className="muted small">/ kill at {num(kill, 1)}</span>
+          </span>
+        </div>
+        <div className="bot-bar bot-bar--cost">
+          <motion.span className={costPct >= 80 ? 'crit' : costPct >= 60 ? 'warn' : ''} initial={{ width: 0 }} animate={{ width: `${costPct}%` }} transition={{ duration: 0.8, ease: EASE }} />
+          <i style={{ left: '100%' }} />
+        </div>
+        <div className="bot-v2-foot">
+          <span className={'pill ' + ((v.faults ?? 0) > 0 ? 'pill--out' : 'pill--prob')}>{v.faults ?? 0} execution fault{(v.faults ?? 0) === 1 ? '' : 's'}</span>
+          {skips.map(([k, c]) => (
+            <span key={k} className="pill pill--dtd">
+              {sentence(k.replaceAll('_', ' '))} × {c}
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Senders({ list, now }: { list: SenderHealth[]; now: number }) {
+  return (
+    <section className="section">
+      <div className="sec-head">
+        <h2 className="h2">Last heard from</h2>
+      </div>
+      <div className="bot-senders">
+        {list.map((s) => (
+          <div key={s.sender} className={'glass bot-sender bot-sender--' + s.level}>
+            <span className="bot-sender-top">
+              <span className="bot-sender-dot" />
+              {s.label}
+            </span>
+            <b>{s.last ? ago(s.last, now) : '—'}</b>
+            <em>{s.note}</em>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+type Filter = 'all' | 'trades' | 'problems' | 'daily'
+
+function Feed({ alerts, now }: { alerts: BotAlert[]; now: number }) {
+  const [filter, setFilter] = useState<Filter>('all')
+  const shown = useMemo(
+    () =>
+      alerts.filter((a) => {
+        if (isHidden(a)) return false
+        const t = eventType(a)
+        if (filter === 'trades') return t === 'trade.opened' || t === 'trade.closed' || t === 'day.skip'
+        if (filter === 'daily') return t === 'summary.daily'
+        if (filter === 'problems') return isProblem(a)
+        return true
+      }),
+    [alerts, filter],
+  )
+  const groups = useMemo(() => {
+    const out: { day: string; items: BotAlert[] }[] = []
+    for (const a of shown) {
+      const d = new Date(a.sent_at).toLocaleDateString('en-CA', { timeZone: KL })
+      if (out[out.length - 1]?.day === d) out[out.length - 1].items.push(a)
+      else out.push({ day: d, items: [a] })
+    }
+    return out
+  }, [shown])
+  return (
+    <section className="section">
+      <div className="sec-head">
+        <h2 className="h2">Messages</h2>
+        <span className="sec-note">Same events as Telegram</span>
+      </div>
+      <div className="chips">
+        {(
+          [
+            ['all', 'All'],
+            ['trades', 'Trades'],
+            ['problems', 'Problems'],
+            ['daily', 'Daily'],
+          ] as [Filter, string][]
+        ).map(([k, l]) => (
+          <motion.button key={k} className={'chip' + (filter === k ? ' chip--on' : '')} onClick={() => (tick(), setFilter(k))} whileTap={{ scale: 0.94 }}>
+            {filter === k && <motion.span layoutId="bot-chip" className="chip-pill" transition={{ type: 'spring', stiffness: 520, damping: 38 }} />}
+            {l}
+          </motion.button>
+        ))}
+      </div>
+      {groups.length === 0 ? (
+        <div className="glass bot-empty">
+          <ChartLineUp size={28} weight="duotone" />
+          <p>
+            {filter === 'all'
+              ? 'No messages yet. Trades, errors, the 07:00 KL daily summary and watchdog alerts will land here once the pusher is running.'
+              : 'Nothing here yet.'}
+          </p>
+        </div>
+      ) : (
+        groups.map((g) => (
+          <div key={g.day} className="bot-day">
+            <div className="bot-day-head">
+              <span>{dayLabel(g.day, now)}</span>
+            </div>
+            <motion.ul className="bot-msgs" variants={listVariants} initial="hidden" animate="show">
+              {g.items.map((a) => (
+                <Message key={a.id} a={a} now={now} />
+              ))}
+            </motion.ul>
+          </div>
+        ))
+      )}
+    </section>
+  )
+}
+
+/** One Telegram-style message. Each type gets its own layout; tap to see the exact Telegram text. */
+function Message({ a }: { a: BotAlert; now: number }) {
+  const [open, setOpen] = useState(false)
+  const t = eventType(a)
+  const time = klTime(a.sent_at)
+  const raw = a.telegram_text ?? a.body
+  const canOpen = Boolean(raw && (a.telegram_text || t === 'summary.daily' || (a.body?.length ?? 0) > 90))
+
+  if (t === 'day.skip')
+    return (
+      <motion.li variants={itemVariants} className="bot-sys">
+        <Pause size={13} weight="fill" />
+        {a.title}
+        <span>{time}</span>
+      </motion.li>
+    )
+
+  const side = sideOf(a)
+  const r = rOf(a)
+  let icon: React.ReactNode
+  let body: React.ReactNode
+  let tone = 'info'
+  switch (t) {
+    case 'trade.opened': {
+      tone = 'trade'
+      icon = side === 'SELL' ? <ArrowDownRight size={18} weight="bold" /> : <ArrowUpRight size={18} weight="bold" />
+      const lvl = fnum(a, 'level')
+      const stop = fnum(a, 'stop')
+      const size = fnum(a, 'size')
+      body = (
+        <>
+          <div className="msg-head">
+            <span className={'msg-side msg-side--' + (side ?? 'x').toLowerCase()}>{side ?? 'TRADE'}</span>
+            <b>Opened{size != null ? ` · ${size} lots` : ''}</b>
+          </div>
+          {lvl != null || stop != null ? (
+            <div className="msg-grid">
+              {lvl != null && <Kv k="Fill" v={num(lvl, 3)} />}
+              {stop != null && <Kv k="Stop" v={num(stop, 3)} />}
+              {lvl != null && stop != null && <Kv k="Risk" v={`${Math.abs((lvl - stop) * 100).toFixed(1)} pips`} />}
+            </div>
+          ) : (
+            <p className="msg-text">{a.title}</p>
+          )}
+        </>
+      )
+      break
+    }
+    case 'trade.closed': {
+      tone = r == null ? 'trade' : r >= 0 ? 'win' : 'loss'
+      icon = <ChartLineUp size={18} weight="bold" />
+      const reason = fstr(a, 'reason') ?? (/\bSTOP\b/i.test(a.title + (a.body ?? '')) ? 'STOP' : /\bTIME\b/i.test(a.title + (a.body ?? '')) ? 'TIME' : null)
+      const level = fnum(a, 'level') ?? fnum(a, 'close')
+      const pnl = fnum(a, 'pnl')
+      body = (
+        <>
+          <div className="msg-head">
+            {side && <span className={'msg-side msg-side--' + side.toLowerCase()}>{side}</span>}
+            <b>Closed{reason ? ` · ${reason === 'TIME' ? 'time exit' : reason === 'STOP' ? 'stop hit' : reason.toLowerCase()}` : ''}</b>
+          </div>
+          <div className="msg-close">
+            {r != null && <span className={'msg-r num ' + (r >= 0 ? 'tone-pos' : 'tone-neg')}>{num(r, 2, true)}R</span>}
+            <div className="msg-grid">
+              {level != null && <Kv k="Close" v={num(level, 3)} />}
+              {pnl != null && <Kv k="P&L" v={num(pnl, 2, true)} />}
+            </div>
+          </div>
+          {r == null && level == null && <p className="msg-text">{a.title}</p>}
+        </>
+      )
+      break
+    }
+    case 'summary.daily':
+      tone = a.severity === 'info' ? 'daily' : 'warn'
+      icon = <CalendarBlank size={18} weight="bold" />
+      body = (
+        <>
+          <div className="msg-head">
+            <b>Daily summary</b>
+            {a.severity !== 'info' && <span className="pill pill--dtd">Has issues</span>}
+          </div>
+          <p className="msg-text">{a.title}</p>
+        </>
+      )
+      break
+    case 'bot.error':
+    case 'watchdog.price_stall':
+    case 'watchdog.dropped_alert':
+      tone = 'crit'
+      icon = <Siren size={18} weight="fill" />
+      body = (
+        <>
+          <div className="msg-head">
+            <b>{t === 'bot.error' ? 'Bot error' : t === 'watchdog.price_stall' ? 'Price feed stalled' : 'Alert never delivered'}</b>
+          </div>
+          <p className="msg-text">{a.title}</p>
+          {a.body && !canOpen && <p className="msg-sub">{a.body}</p>}
+        </>
+      )
+      break
+    case 'watchdog.calendar_alert':
+    case 'watchdog.calendar_info':
+      tone = t === 'watchdog.calendar_alert' ? 'warn' : 'info'
+      icon = <CalendarBlank size={18} weight="bold" />
+      body = (
+        <>
+          <div className="msg-head">
+            <b>{t === 'watchdog.calendar_alert' ? 'Calendar going stale' : 'Calendar notice'}</b>
+          </div>
+          <p className="msg-text">{a.title}</p>
+        </>
+      )
+      break
+    default:
+      tone = a.severity === 'crit' ? 'crit' : a.severity === 'warn' ? 'warn' : 'info'
+      icon = <Info size={18} weight="bold" />
+      body = (
+        <>
+          <p className="msg-text">{a.title}</p>
+          {a.body && !canOpen && <p className="msg-sub">{a.body}</p>}
+        </>
+      )
+  }
+
+  return (
+    <motion.li variants={itemVariants} className={'msg msg--' + tone}>
+      <span className="msg-ic">{icon}</span>
+      <motion.div className="msg-bubble" onClick={canOpen ? () => (tick(), setOpen(!open)) : undefined} {...(canOpen ? press : {})} role={canOpen ? 'button' : undefined} aria-expanded={canOpen ? open : undefined}>
+        {body}
+        <AnimatePresence initial={false}>
+          {open && raw && (
+            <motion.pre className="msg-raw" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease: EASE }}>
+              {raw}
+            </motion.pre>
+          )}
+        </AnimatePresence>
+        <div className="msg-foot">
+          {canOpen && (
+            <span className="msg-more">
+              {open ? 'Hide' : a.telegram_text ? 'Telegram text' : 'Full text'} <CaretDown size={11} weight="bold" style={{ transform: open ? 'rotate(180deg)' : undefined }} />
+            </span>
+          )}
+          <span className="msg-time" title={klDateTime(a.sent_at)}>
+            {time}
+          </span>
+        </div>
+      </motion.div>
+    </motion.li>
+  )
+}
+
+function Kv({ k, v }: { k: string; v: string }) {
+  return (
+    <span className="msg-kv">
+      <em>{k}</em>
+      <b className="num">{v}</b>
+    </span>
+  )
+}
+
+function Details({ p, now }: { p: StatusPayload; now: number }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const h = p.health ?? {}
+  const rows: { key: string; title: string; summary: string; content: React.ReactNode }[] = [
+    {
+      key: 'trades',
+      title: 'Recent trades',
+      summary: p.last_trades?.[0]?.r != null ? `last ${num(p.last_trades[0].r, 2, true)}R` : '—',
+      content: (
+        <ul className="bot-trades">
+          {(p.last_trades ?? []).map((r, i) => (
+            <li key={i}>
+              <span className="small muted">{r.fx_day ? fmtDay(r.fx_day) : '—'}</span>
+              <span className={'msg-side msg-side--' + (sideOfText(r.side) ?? 'x').toLowerCase()}>{sideOfText(r.side) ?? '—'}</span>
+              <span className="small muted">{r.exit_reason ?? ''}</span>
+              <span className="small muted">cost {num(r.cost_ratio, 2)}</span>
+              <b className={'num ' + ((r.r ?? 0) >= 0 ? 'tone-pos' : 'tone-neg')}>{num(r.r, 2, true)}R</b>
+            </li>
+          ))}
+          {!p.last_trades?.length && <li className="small muted">No trades yet.</li>}
+        </ul>
+      ),
+    },
+    {
+      key: 'health',
+      title: 'Health',
+      summary: healthProblems(p, now).length ? `${healthProblems(p, now).length} issue(s)` : 'All good',
+      content: (
+        <div className="info-card" style={{ padding: 0 }}>
+          {[
+            ['Last price tick', ago(h.last_tick_at, now)],
+            ['Ticks in the last 15 min', String(h.ticks_last_15m ?? '—')],
+            ['Container up since', klDateTime(h.bot_started_at)],
+            ['Restarts', String(h.restart_count ?? '—')],
+            ['Stream drops today', String(h.stream_drops_today ?? '—')],
+            ['IG session errors today', String(h.ig_session_errors_today ?? '—')],
+            ['Pricefeed last candle', ago(h.pricefeed_last_candle_at, now)],
+            ['Watchdog last ran', ago(h.watchdog_last_run_at, now)],
+          ].map(([k, v]) => (
+            <div key={k} className="info-row">
+              <span>{k}</span>
+              <b>{v}</b>
+            </div>
+          ))}
+        </div>
+      ),
+    },
+    {
+      key: 'extras',
+      title: 'Also running',
+      summary: p.paper ? `${p.paper.strategies ?? '—'} paper strategies` : p.calendar ? 'Macro calendar' : '—',
+      content: (
+        <div className="info-card" style={{ padding: 0 }}>
+          {p.calendar && (
+            <div className="info-row">
+              <span>Macro calendar</span>
+              <b>{p.calendar.ok === false ? 'Needs attention' : p.calendar.next_event?.name ? `${p.calendar.next_event.name} · ${until(p.calendar.next_event.at, now)}` : 'OK'}</b>
+            </div>
+          )}
+          {p.paper && (
+            <div className="info-row">
+              <span>Paper strategies</span>
+              <b>
+                {p.paper.strategies ?? '—'} · {p.paper.signals_today ?? 0} signals today
+              </b>
+            </div>
+          )}
+          {p.calendar?.note && <p className="bot-note">{p.calendar.note}</p>}
+        </div>
+      ),
+    },
+  ]
+  return (
+    <section className="section">
+      <div className="glass bot-folds">
+        {rows.map((r) => (
+          <div key={r.key} className="bot-fold">
+            <motion.button className="bot-fold-head" onClick={() => (tick(), setOpen(open === r.key ? null : r.key))} aria-expanded={open === r.key} {...press}>
+              <b>{r.title}</b>
+              <span className="small muted">{r.summary}</span>
+              <CaretDown size={14} weight="bold" style={{ transform: open === r.key ? 'rotate(180deg)' : undefined, transition: 'transform .2s' }} />
+            </motion.button>
+            <AnimatePresence initial={false}>
+              {open === r.key && (
+                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.24, ease: EASE }} style={{ overflow: 'hidden' }}>
+                  <div className="bot-fold-body">{r.content}</div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
+const sideOfText = (s?: string | null) => (!s ? null : /BUY|LONG/i.test(s) ? 'BUY' : /SELL|SHORT/i.test(s) ? 'SELL' : null)
+const fmtDay = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+function dayLabel(d: string, now: number) {
+  const today = new Date(now).toLocaleDateString('en-CA', { timeZone: KL })
+  const y = new Date(now - 86_400_000).toLocaleDateString('en-CA', { timeZone: KL })
+  return d === today ? 'Today' : d === y ? 'Yesterday' : fmtDay(d)
+}

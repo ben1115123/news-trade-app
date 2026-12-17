@@ -64,6 +64,11 @@ export type BotAlert = {
   severity: 'info' | 'warn' | 'crit'
   title: string
   body: string | null
+  /** Handover shape (2026-12-17): trade.opened, trade.closed, bot.error, summary.daily, watchdog.*, day.skip … */
+  type?: string | null
+  source?: 'bot' | 'daily_summary' | 'feed_watchdog' | 'pusher' | null
+  fields?: Record<string, unknown> | null
+  telegram_text?: string | null
 }
 
 export type NewsItem = {

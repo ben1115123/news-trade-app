@@ -30,7 +30,7 @@ export function useBot(enabled: boolean, alertLimit = 60): BotData {
         .limit(1),
       supabase
         .from('bot_alerts')
-        .select('id,sent_at,kind,severity,title,body')
+        .select('id,sent_at,kind,severity,title,body,type,source,fields,telegram_text')
         .order('sent_at', { ascending: false })
         .limit(alertLimit),
     ])

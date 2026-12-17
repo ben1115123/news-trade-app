@@ -1,0 +1,161 @@
+import type { BotAlert, StatusPayload } from '../types'
+
+/**
+ * Turns bot_alerts rows (old 2026-12-11 shape or the 2026-12-17 handover shape) into feed events,
+ * and works out which senders have gone quiet. Pure functions — unit-testable, no React.
+ */
+
+export type EventType =
+  | 'trade.opened'
+  | 'trade.closed'
+  | 'bot.error'
+  | 'summary.daily'
+  | 'watchdog.price_stall'
+  | 'watchdog.calendar_alert'
+  | 'watchdog.calendar_info'
+  | 'watchdog.dropped_alert'
+  | 'watchdog.test'
+  | 'day.skip'
+  | 'pusher.online'
+  | 'other'
+
+const KNOWN = new Set<EventType>(['trade.opened', 'trade.closed', 'bot.error', 'summary.daily', 'watchdog.price_stall', 'watchdog.calendar_alert', 'watchdog.calendar_info', 'watchdog.dropped_alert', 'watchdog.test', 'day.skip', 'pusher.online'])
+
+export function eventType(a: BotAlert): EventType {
+  if (a.type && KNOWN.has(a.type as EventType)) return a.type as EventType
+  if (a.type?.endsWith('.error')) return 'bot.error'
+  if (/^TEST\b/i.test(a.title)) return 'watchdog.test'
+  switch (a.kind) {
+    case 'trade_open':
+      return 'trade.opened'
+    case 'trade_close':
+      return 'trade.closed'
+    case 'error':
+      return 'bot.error'
+    case 'daily_summary':
+      return 'summary.daily'
+    case 'watchdog':
+      return /stall|tick/i.test(a.title) ? 'watchdog.price_stall' : /calendar|bls|fed/i.test(a.title) ? (a.severity === 'info' ? 'watchdog.calendar_info' : 'watchdog.calendar_alert') : /dropped/i.test(a.title) ? 'watchdog.dropped_alert' : 'other'
+    default:
+      return 'other'
+  }
+}
+
+export type Sender = 'bot' | 'daily_summary' | 'feed_watchdog' | 'pusher'
+export function senderOf(a: BotAlert): Sender {
+  if (a.source) return a.source
+  const t = eventType(a)
+  if (t === 'summary.daily') return 'daily_summary'
+  if (t.startsWith('watchdog.')) return 'feed_watchdog'
+  if (t === 'pusher.online' || t === 'day.skip') return 'pusher'
+  return 'bot'
+}
+
+export const isHidden = (a: BotAlert) => eventType(a) === 'watchdog.test'
+export const isProblem = (a: BotAlert) => {
+  const t = eventType(a)
+  return a.severity !== 'info' || t === 'bot.error' || t === 'watchdog.price_stall' || t === 'watchdog.dropped_alert' || t === 'watchdog.calendar_alert'
+}
+
+// Typed reads from `fields`, tolerant of missing values.
+export const fnum = (a: BotAlert, k: string): number | null => {
+  const v = a.fields?.[k]
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN
+  return Number.isFinite(n) ? n : null
+}
+export const fstr = (a: BotAlert, k: string): string | null => {
+  const v = a.fields?.[k]
+  return typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : null
+}
+
+/** BUY/SELL from fields, else from the title ("USDJPY BUY 1.70 opened", "CLOSED LONG …"). */
+export function sideOf(a: BotAlert): 'BUY' | 'SELL' | null {
+  const s = (fstr(a, 'side') ?? a.title).toUpperCase()
+  if (/\b(BUY|LONG)\b/.test(s)) return 'BUY'
+  if (/\b(SELL|SHORT)\b/.test(s)) return 'SELL'
+  return null
+}
+
+/** R from fields, else the first "+1.42R" in title/body. */
+export function rOf(a: BotAlert): number | null {
+  const r = fnum(a, 'r')
+  if (r != null) return r
+  const m = `${a.title} ${a.body ?? ''}`.match(/([+-−]?\d+(?:\.\d+)?)\s*R\b/)
+  return m ? Number(m[1].replace('−', '-')) : null
+}
+
+/** UTC instant of the latest 23:00Z daily-summary slot that is at least `graceMin` old. */
+export function lastSummaryDue(now: number, graceMin = 15): number {
+  const d = new Date(now)
+  const slot = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 0, 0)
+  return now >= slot + graceMin * 60_000 ? slot : slot - 86_400_000
+}
+
+export type SenderHealth = { sender: Sender; label: string; last: string | null; level: 'ok' | 'warn' | 'crit' | 'idle'; note: string }
+
+/**
+ * "Last heard from each sender" (handover §4). Silence rules:
+ * - Pusher: the status snapshot age (2-min cadence): 10 min amber, 30 min red.
+ * - Bot: newest tick in the snapshot; >5 min amber, >15 min red. Only judged while a snapshot is fresh.
+ * - Daily summary: must have arrived after the last 23:00Z slot (+15 min grace), else red.
+ * - Watchdog: only messages on problems, so judge its last run from the snapshot; >35 min amber, >60 red.
+ */
+export function senderHealth(alerts: BotAlert[], status: { captured_at: string; payload: StatusPayload } | null, now: number): SenderHealth[] {
+  const lastBy = (s: Sender) => alerts.filter((a) => senderOf(a) === s && !isHidden(a)).reduce<string | null>((m, a) => (!m || a.sent_at > m ? a.sent_at : m), null)
+  const mins = (iso: string | null | undefined) => (iso ? (now - Date.parse(iso)) / 60000 : Infinity)
+  const h = status?.payload.health ?? {}
+  const snapAge = mins(status?.captured_at)
+  const fresh = snapAge < 10
+
+  const pusher: SenderHealth = { sender: 'pusher', label: 'Status pusher', last: status?.captured_at ?? null, level: !status ? 'idle' : snapAge >= 30 ? 'crit' : snapAge >= 10 ? 'warn' : 'ok', note: !status ? 'Not set up yet' : 'Every 2 min' }
+
+  const tickAge = mins(h.last_tick_at)
+  const bot: SenderHealth = {
+    sender: 'bot',
+    label: 'Bot',
+    last: h.last_tick_at ?? lastBy('bot'),
+    level: !status ? 'idle' : !fresh ? 'idle' : !h.last_tick_at ? 'idle' : tickAge > 15 ? 'crit' : tickAge > 5 ? 'warn' : 'ok',
+    note: h.last_tick_at ? 'Last price tick' : 'Trades and errors',
+  }
+
+  const lastDaily = lastBy('daily_summary')
+  const due = lastSummaryDue(now)
+  const daily: SenderHealth = {
+    sender: 'daily_summary',
+    label: 'Daily summary',
+    last: lastDaily,
+    level: !status && !lastDaily ? 'idle' : lastDaily && Date.parse(lastDaily) >= due ? 'ok' : 'crit',
+    note:
+      (!status && !lastDaily) || (lastDaily && Date.parse(lastDaily) >= due)
+        ? 'Every day 07:00 KL'
+        : `Missed the ${new Date(due).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kuala_Lumpur' })} 07:00 KL run`,
+  }
+
+  const wdRun = h.watchdog_last_run_at ?? null
+  const wdAge = mins(wdRun)
+  const watchdog: SenderHealth = {
+    sender: 'feed_watchdog',
+    label: 'Feed watchdog',
+    last: wdRun ?? lastBy('feed_watchdog'),
+    level: !wdRun ? 'idle' : wdAge > 60 ? 'crit' : wdAge > 35 ? 'warn' : 'ok',
+    note: wdRun ? 'Checks every 15 min · speaks on problems' : 'Speaks only on problems',
+  }
+  return [bot, daily, watchdog, pusher]
+}
+
+/** Day steps for the stepper. Skip codes and faults end the day early. */
+export const DAY_STEPS = ['COLLECTING', 'ARMED', 'IN POSITION', 'EXITING', 'CLOSED'] as const
+export function dayStep(state?: string): { index: number; end: 'normal' | 'skip' | 'fault' | null; code: string } {
+  const s = (state ?? '').replaceAll('_', ' ').toUpperCase().trim()
+  const i = DAY_STEPS.indexOf(s as (typeof DAY_STEPS)[number])
+  if (i >= 0) return { index: i, end: i === 4 ? 'normal' : null, code: s }
+  if (s === 'REJECTED' || s === 'FILL UNKNOWN' || s.includes('STUCK')) return { index: 2, end: 'fault', code: s }
+  if (s.startsWith('SKIP') || s.startsWith('MISSED')) return { index: 0, end: 'skip', code: s }
+  return { index: -1, end: null, code: s || 'UNKNOWN' }
+}
+
+export const SKIP_TEXT: Record<string, string> = {
+  'SKIP NEWS': 'Skipped for big US news (NFP, CPI or FOMC)',
+  'SKIP INCOMPLETE': 'Skipped: the Asian range had gaps',
+  'MISSED STREAM GAP': 'Missed: the price stream dropped at the wrong time',
+}
