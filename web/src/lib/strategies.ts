@@ -15,8 +15,8 @@ export function strategiesOf(p: StatusPayload | null | undefined): StrategyStatu
 export const strategyName = (s: StrategyStatus) => s.name ?? s.id
 
 /** Faults across all strategies (each counts toward its own kill rule). */
-export function faultList(p: StatusPayload | null | undefined): { name: string; faults: number }[] {
+export function faultList(p: StatusPayload | null | undefined): { name: string; faults: number; unresolved: number | null }[] {
   return strategiesOf(p)
     .filter((s) => (s.faults ?? 0) > 0)
-    .map((s) => ({ name: strategyName(s), faults: s.faults ?? 0 }))
+    .map((s) => ({ name: strategyName(s), faults: s.faults ?? 0, unresolved: s.faults_unresolved ?? null }))
 }

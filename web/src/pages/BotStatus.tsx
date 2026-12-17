@@ -14,7 +14,7 @@ import { faultList, strategiesOf, strategyName } from '../lib/strategies'
 import { ago, klDateTime, klTime, num, until } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { ageMinutes, freshnessLevel, healthProblems, useBot } from '../lib/useBot'
-import { DAY_STEPS, SKIP_TEXT, dayStep, eventType, fnum, fstr, isHidden, isProblem, rOf, senderHealth, sideOf, type SenderHealth } from '../lib/botEvents'
+import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, dayStep, eventType, fnum, fstr, isHidden, isProblem, parseDailySummary, rOf, senderHealth, sideOf, type SenderHealth } from '../lib/botEvents'
 import { CountUp, EASE, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 
 const KL = 'Asia/Kuala_Lumpur'
@@ -70,7 +70,7 @@ export function Loaded({ p, status, alerts, now }: { p: StatusPayload; status: {
   return (
     <>
       {faultList(p).map((f) => (
-        <FaultBanner key={f.name} name={many ? f.name : null} faults={f.faults} />
+        <FaultBanner key={f.name} name={many ? f.name : null} faults={f.faults} unresolved={f.unresolved} />
       ))}
       {many && <StrategySwitch list={list} cur={cur!.id} onPick={choose} />}
       {status && cur ? <DayHero s={cur} captured={status.captured_at} now={now} many={many} /> : <Waiting />}
@@ -104,7 +104,7 @@ function StrategySwitch({ list, cur, onPick }: { list: StrategyStatus[]; cur: st
   )
 }
 
-function FaultBanner({ faults, name }: { faults: number; name: string | null }) {
+function FaultBanner({ faults, name, unresolved }: { faults: number; name: string | null; unresolved: number | null }) {
   return (
     <motion.div className="glass glass--danger bot-fault" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 28 }}>
       <Siren size={30} weight="fill" />
@@ -113,7 +113,9 @@ function FaultBanner({ faults, name }: { faults: number; name: string | null }) 
           {name ? `${name}: ` : ''}
           {faults} execution fault{faults > 1 ? 's' : ''}
         </b>
-        <span>Phase 1 kill rule: stop and review before the next Asian day.</span>
+        <span>
+          {unresolved != null ? `${unresolved} unresolved · ` : ''}Phase 1 kill rule counts every fault, resolved or not.
+        </span>
       </div>
     </motion.div>
   )
@@ -283,7 +285,10 @@ function V2Card({ s: v }: { s: StrategyStatus }) {
           <i style={{ left: '100%' }} />
         </div>
         <div className="bot-v2-foot">
-          <span className={'pill ' + ((v.faults ?? 0) > 0 ? 'pill--out' : 'pill--prob')}>{v.faults ?? 0} execution fault{(v.faults ?? 0) === 1 ? '' : 's'}</span>
+          <span className={'pill ' + ((v.faults ?? 0) > 0 ? 'pill--out' : 'pill--prob')}>
+            {v.faults ?? 0} execution fault{(v.faults ?? 0) === 1 ? '' : 's'}
+            {v.faults_unresolved != null && (v.faults ?? 0) > 0 ? ` · ${v.faults_unresolved} unresolved` : ''}
+          </span>
           {skips.map(([k, c]) => (
             <span key={k} className="pill pill--dtd">
               {sentence(k.replaceAll('_', ' '))} × {c}
@@ -465,53 +470,63 @@ function Message({ a, tag }: { a: BotAlert; now: number; tag?: string | null }) 
       )
       break
     }
-    case 'summary.daily':
-      tone = a.severity === 'info' ? 'daily' : 'warn'
+    case 'summary.daily': {
+      const d = parseDailySummary(a.telegram_text ?? a.body)
+      const issues = d.check != null || a.severity !== 'info'
+      tone = issues ? 'warn' : 'daily'
       icon = <CalendarBlank size={18} weight="bold" />
+      const lines = [d.fxDay, d.v2, d.faults].filter(Boolean) as string[]
       body = (
         <>
           <div className="msg-head">
             <b>Daily summary</b>
-            {a.severity !== 'info' && <span className="pill pill--dtd">Has issues</span>}
+            {d.clear && !issues && <span className="pill pill--prob">All clear</span>}
+            {issues && <span className="pill pill--dtd">Check</span>}
           </div>
-          <p className="msg-text">{a.title}</p>
+          {d.check && <p className="msg-text msg-check">{d.check}</p>}
+          {lines.length ? (
+            <ul className="msg-lines">
+              {lines.map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          ) : (
+            !d.check && <p className="msg-text">{clean(a.title)}</p>
+          )}
         </>
       )
       break
+    }
     case 'bot.error':
+    case 'bot.warning':
     case 'watchdog.price_stall':
     case 'watchdog.dropped_alert':
-      tone = 'crit'
-      icon = <Siren size={18} weight="fill" />
+    case 'watchdog.calendar_alert':
+    case 'watchdog.calendar_info':
+    case 'host.container_down':
+    case 'host.duplicate_process':
+    case 'host.heartbeat_stale':
+    case 'host.candle_divergence':
+    case 'host.divergence_unchecked': {
+      tone = a.severity === 'crit' ? 'crit' : a.severity === 'warn' ? 'warn' : 'info'
+      icon = t.startsWith('watchdog.calendar') ? <CalendarBlank size={18} weight="bold" /> : tone === 'crit' ? <Siren size={18} weight="fill" /> : tone === 'warn' ? <WarningCircle size={18} weight="fill" /> : <Info size={18} weight="bold" />
       body = (
         <>
           <div className="msg-head">
-            <b>{t === 'bot.error' ? 'Bot error' : t === 'watchdog.price_stall' ? 'Price feed stalled' : 'Alert never delivered'}</b>
+            <b>{TYPE_HEADING[t]}</b>
           </div>
-          <p className="msg-text">{a.title}</p>
+          <p className="msg-text">{clean(a.title)}</p>
           {a.body && !canOpen && <p className="msg-sub">{a.body}</p>}
         </>
       )
       break
-    case 'watchdog.calendar_alert':
-    case 'watchdog.calendar_info':
-      tone = t === 'watchdog.calendar_alert' ? 'warn' : 'info'
-      icon = <CalendarBlank size={18} weight="bold" />
-      body = (
-        <>
-          <div className="msg-head">
-            <b>{t === 'watchdog.calendar_alert' ? 'Calendar going stale' : 'Calendar notice'}</b>
-          </div>
-          <p className="msg-text">{a.title}</p>
-        </>
-      )
-      break
+    }
     default:
       tone = a.severity === 'crit' ? 'crit' : a.severity === 'warn' ? 'warn' : 'info'
       icon = <Info size={18} weight="bold" />
       body = (
         <>
-          <p className="msg-text">{a.title}</p>
+          <p className="msg-text">{clean(a.title)}</p>
           {a.body && !canOpen && <p className="msg-sub">{a.body}</p>}
         </>
       )
@@ -593,7 +608,9 @@ function Details({ p, s, now }: { p: StatusPayload; s: StrategyStatus | null; no
             ['IG session errors today', String(h.ig_session_errors_today ?? '—')],
             ['Pricefeed last candle', ago(h.pricefeed_last_candle_at, now)],
             ['Watchdog last ran', ago(h.watchdog_last_run_at, now)],
-          ].map(([k, v]) => (
+          ]
+            .filter(([, v]) => v !== '—' && v !== 'undefined')
+            .map(([k, v]) => (
             <div key={k} className="info-row">
               <span>{k}</span>
               <b>{v}</b>
@@ -659,3 +676,6 @@ function dayLabel(d: string, now: number) {
   const y = new Date(now - 86_400_000).toLocaleDateString('en-CA', { timeZone: KL })
   return d === today ? 'Today' : d === y ? 'Yesterday' : fmtDay(d)
 }
+
+/** Telegram texts start with level emoji ("🔴 ", "🟢 ⚪ ", "⚠️ WATCHDOG ALERT: "); the card already says that. */
+const clean = (t: string) => t.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '').replace(/^WATCHDOG (ALERT|info|cleared):\s*/i, '')

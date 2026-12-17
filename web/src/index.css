@@ -970,3 +970,7 @@ button.up-card { text-align: left; color: inherit; font: inherit; }
 .demo-banner { display: flex; gap: 10px; align-items: center; padding: 10px 14px; margin-bottom: 12px; border-radius: 16px; font-size: 13px; color: #FDE68A; background: rgba(253, 230, 138, 0.08); border: 1px dashed rgba(253, 230, 138, 0.4); }
 .demo-banner svg { flex: none; }
 .login-demo { margin-top: 2px !important; color: var(--muted) !important; font-size: 13px; }
+.msg-lines { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.msg-lines li { font-size: 13px; line-height: 1.4; color: #CBD5E1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.msg-lines li:nth-child(2) { color: var(--text); font-weight: 600; }
+.msg-check { color: #FDE68A; }

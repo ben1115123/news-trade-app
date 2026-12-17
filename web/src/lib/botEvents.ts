@@ -17,9 +17,35 @@ export type EventType =
   | 'watchdog.test'
   | 'day.skip'
   | 'pusher.online'
+  | 'bot.warning'
+  | 'host.container_down'
+  | 'host.duplicate_process'
+  | 'host.heartbeat_stale'
+  | 'host.candle_divergence'
+  | 'host.divergence_unchecked'
   | 'other'
 
-const KNOWN = new Set<EventType>(['trade.opened', 'trade.closed', 'bot.error', 'summary.daily', 'watchdog.price_stall', 'watchdog.calendar_alert', 'watchdog.calendar_info', 'watchdog.dropped_alert', 'watchdog.test', 'day.skip', 'pusher.online'])
+const KNOWN = new Set<EventType>([
+  'trade.opened', 'trade.closed', 'bot.error', 'bot.warning', 'summary.daily',
+  'watchdog.price_stall', 'watchdog.calendar_alert', 'watchdog.calendar_info', 'watchdog.dropped_alert', 'watchdog.test',
+  'host.container_down', 'host.duplicate_process', 'host.heartbeat_stale', 'host.candle_divergence', 'host.divergence_unchecked',
+  'day.skip', 'pusher.online',
+])
+
+/** Short headings for alert types whose text comes straight from Telegram. */
+export const TYPE_HEADING: Partial<Record<EventType, string>> = {
+  'bot.error': 'Bot error',
+  'bot.warning': 'Bot warning',
+  'watchdog.price_stall': 'Price feed stalled',
+  'watchdog.dropped_alert': 'Alert never delivered',
+  'watchdog.calendar_alert': 'Calendar going stale',
+  'watchdog.calendar_info': 'Calendar notice',
+  'host.container_down': 'Bot container down',
+  'host.duplicate_process': 'Duplicate bot process',
+  'host.heartbeat_stale': 'Heartbeat stale',
+  'host.candle_divergence': 'Candle source divergence',
+  'host.divergence_unchecked': 'Divergence unchecked',
+}
 
 export function eventType(a: BotAlert): EventType {
   if (a.type && KNOWN.has(a.type as EventType)) return a.type as EventType
@@ -41,12 +67,13 @@ export function eventType(a: BotAlert): EventType {
   }
 }
 
-export type Sender = 'bot' | 'daily_summary' | 'feed_watchdog' | 'pusher'
+export type Sender = 'bot' | 'daily_summary' | 'feed_watchdog' | 'host_watchdog' | 'pusher'
 export function senderOf(a: BotAlert): Sender {
-  if (a.source) return a.source
+  if (a.source) return a.source as Sender
   const t = eventType(a)
   if (t === 'summary.daily') return 'daily_summary'
   if (t.startsWith('watchdog.')) return 'feed_watchdog'
+  if (t.startsWith('host.')) return 'host_watchdog'
   if (t === 'pusher.online' || t === 'day.skip') return 'pusher'
   return 'bot'
 }
@@ -54,7 +81,7 @@ export function senderOf(a: BotAlert): Sender {
 export const isHidden = (a: BotAlert) => eventType(a) === 'watchdog.test'
 export const isProblem = (a: BotAlert) => {
   const t = eventType(a)
-  return a.severity !== 'info' || t === 'bot.error' || t === 'watchdog.price_stall' || t === 'watchdog.dropped_alert' || t === 'watchdog.calendar_alert'
+  return a.severity !== 'info' || t === 'bot.error' || t === 'watchdog.price_stall' || t === 'watchdog.dropped_alert' || t === 'watchdog.calendar_alert' || t === 'host.container_down' || t === 'host.duplicate_process' || t === 'host.heartbeat_stale'
 }
 
 // Typed reads from `fields`, tolerant of missing values.
@@ -158,4 +185,24 @@ export const SKIP_TEXT: Record<string, string> = {
   'SKIP NEWS': 'Skipped for big US news (NFP, CPI or FOMC)',
   'SKIP INCOMPLETE': 'Skipped: the Asian range had gaps',
   'MISSED STREAM GAP': 'Missed: the price stream dropped at the wrong time',
+}
+
+/**
+ * The real daily summary (scripts/daily_summary.py): line 1 is "all clear" or "CHECK: …", line 2 the
+ * title, then sections, then a "v2 Asian" block. Pull out the lines worth showing on the card.
+ */
+export function parseDailySummary(text: string | null | undefined) {
+  const lines = (text ?? '').split('\n').map((l) => l.trim())
+  const first = lines[0] ?? ''
+  const check = /^CHECK:/i.test(first) ? first.replace(/^CHECK:\s*/i, '') : null
+  const clear = /^all clear$/i.test(first)
+  const find = (re: RegExp) => lines.find((l) => re.test(l)) ?? null
+  return {
+    clear,
+    check,
+    fxDay: find(/^FX day \d{4}-\d{2}-\d{2}:/),
+    v2: find(/^v2 trades \d+\/\d+/),
+    faults: find(/^execution faults \d+/),
+    trades: find(/^Trades: /),
+  }
 }

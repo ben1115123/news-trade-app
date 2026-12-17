@@ -72,7 +72,10 @@ export type StrategyStatus = {
   mean_r?: number
   median_cost_ratio?: number
   cost_kill?: number
+  /** Total execution faults since the v2 start (the Phase 1 kill number, resolved or not). */
   faults?: number
+  /** The subset of `faults` not yet resolved. */
+  faults_unresolved?: number
   skips?: Record<string, number>
   today?: NonNullable<StatusPayload['today']>
   last_trades?: NonNullable<StatusPayload['last_trades']>
@@ -89,7 +92,8 @@ export type BotAlert = {
   body: string | null
   /** Handover shape (2026-12-17): trade.opened, trade.closed, bot.error, summary.daily, watchdog.*, day.skip … */
   type?: string | null
-  source?: 'bot' | 'daily_summary' | 'feed_watchdog' | 'pusher' | null
+  /** bot | daily_summary | feed_watchdog | host_watchdog | pusher (any lowercase name is accepted) */
+  source?: string | null
   fields?: Record<string, unknown> | null
   telegram_text?: string | null
 }
