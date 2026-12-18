@@ -27,7 +27,7 @@ export default function BotDemo() {
         <Flask size={18} weight="duotone" />
         <span>Made-up data showing every message type and three strategies. Tap the strategies and the messages.</span>
       </div>
-      <Loaded p={status.payload} status={status} alerts={alerts} now={now} />
+      <Loaded p={status.payload} status={status} alerts={alerts} now={now} demo />
     </>
   )
 }

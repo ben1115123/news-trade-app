@@ -21,7 +21,7 @@ export default function Login() {
         password,
         options: { emailRedirectTo: window.location.origin },
       })
-      if (error) setMsg({ kind: 'err', text: error.message })
+      if (error) setMsg({ kind: 'err', text: /database error|signups are closed/i.test(error.message) ? 'Sign-ups are closed: this email isn\'t on the Pulse allowlist.' : error.message })
       else {
         setMsg({ kind: 'ok', text: 'Check your email (and spam) for the confirmation link. Tap it, then come back here and sign in. If the link opens a page that doesn\'t load, that\'s fine: the account is confirmed.' })
         setMode('signin')

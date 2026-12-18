@@ -25,6 +25,8 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
+        // Phone notifications (bot-push function): push + notificationclick handlers.
+        importScripts: ['push-sw.js'],
         // Never cache API calls: bot status must always be live or clearly stale.
         // Only the web font is cached, so the app keeps its look offline.
         runtimeCaching: [

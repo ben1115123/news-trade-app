@@ -16,6 +16,7 @@ import { ago, klDateTime, klTime, num, until } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { ageMinutes, freshnessLevel, healthProblems, useBot } from '../lib/useBot'
 import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, alertText, cleanText, clearedAt, conditionSubject, dayStep, eventType, fnum, fstr, isCleared, isHidden, isProblem, parseDailySummary, rOf, senderHealth, sideOf, type SenderHealth } from '../lib/botEvents'
+import NotificationsCard from '../components/NotificationsCard'
 import { CountUp, EASE, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 
 const KL = 'Asia/Kuala_Lumpur'
@@ -48,7 +49,7 @@ export default function BotStatus({ email }: { email: string }) {
 }
 
 const PICK_KEY = 'pulse_strategy'
-export function Loaded({ p, status, alerts, now }: { p: StatusPayload; status: { captured_at: string; payload: StatusPayload } | null; alerts: BotAlert[]; now: number }) {
+export function Loaded({ p, status, alerts, now, demo = false }: { p: StatusPayload; status: { captured_at: string; payload: StatusPayload } | null; alerts: BotAlert[]; now: number; demo?: boolean }) {
   const list = strategiesOf(p)
   const [pick, setPick] = useState<string | null>(() => {
     try {
@@ -78,6 +79,7 @@ export function Loaded({ p, status, alerts, now }: { p: StatusPayload; status: {
       {status && <Problems p={p} now={now} />}
       {cur && <V2Card s={cur} />}
       <Senders list={senderHealth(alerts, status, now)} now={now} />
+      {!demo && <NotificationsCard />}
       <Feed alerts={alerts} now={now} strategy={many ? cur : null} names={many ? Object.fromEntries(list.map((x) => [x.id, strategyName(x)])) : null} />
       {status && <Details p={p} s={cur} now={now} />}
     </>
