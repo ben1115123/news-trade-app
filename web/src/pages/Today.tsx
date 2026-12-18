@@ -10,7 +10,7 @@ import { ago, klTime, num } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { useSession } from '../lib/useSession'
 import { ageMinutes, freshnessLevel, healthProblems, stateClass, useBot } from '../lib/useBot'
-import { isHidden, isProblem } from '../lib/botEvents'
+import { alertText, clearedAt, needsAttention } from '../lib/botEvents'
 import { klDay, logoOf, Score, Section, useSnapshot } from './Nba'
 import { kicker as cyberKicker, parseKev } from './Cyber'
 import { nbaKicker } from '../components/NewsList'
@@ -74,8 +74,9 @@ export default function TodayPage() {
       .then(({ data }) => setNbaNews((data as NewsItem[]) ?? []))
   }, [])
 
-  // Only the bot can "need" Ben; news has its own cards.
+  // Only the bot can "need" Ben; news has its own cards. Red alerts only, and not once cleared.
   const attention: Attention[] = []
+  const cleared = clearedAt(bot.alerts)
   const st = bot.status
   if (bot.allowed && st) {
     const lvl = freshnessLevel(ageMinutes(st.captured_at, now))
@@ -83,9 +84,9 @@ export default function TodayPage() {
     for (const p of healthProblems(st.payload ?? {}, now)) attention.push({ key: 'h:' + p, level: p.includes('fault') ? 'crit' : 'warn', text: p })
   }
   bot.alerts
-    .filter((a: BotAlert) => !isHidden(a) && isProblem(a) && Date.parse(a.sent_at) > now - 24 * 3600_000)
+    .filter((a: BotAlert) => needsAttention(a, cleared) && Date.parse(a.sent_at) > now - 24 * 3600_000)
     .slice(0, 3)
-    .forEach((a) => attention.push({ key: 'a:' + a.id, level: a.severity === 'crit' ? 'crit' : 'warn', text: a.title, sub: ago(a.sent_at, now) }))
+    .forEach((a) => attention.push({ key: 'a:' + a.id, level: a.severity === 'crit' ? 'crit' : 'warn', text: alertText(a), sub: ago(a.sent_at, now) }))
 
   const hour = Number(new Date(now).toLocaleString('en-GB', { hour: 'numeric', hour12: false, timeZone: KL }))
   const hello = hour < 5 ? 'Late night' : hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening'

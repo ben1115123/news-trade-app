@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowDownRight } from '@phosphor-icons/react/dist/csr/ArrowDownRight'
 import { ArrowUpRight } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
+import { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle'
 import { CalendarBlank } from '@phosphor-icons/react/dist/csr/CalendarBlank'
 import { CaretDown } from '@phosphor-icons/react/dist/csr/CaretDown'
 import { ChartLineUp } from '@phosphor-icons/react/dist/csr/ChartLineUp'
@@ -14,7 +15,7 @@ import { faultList, strategiesOf, strategyName } from '../lib/strategies'
 import { ago, klDateTime, klTime, num, until } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { ageMinutes, freshnessLevel, healthProblems, useBot } from '../lib/useBot'
-import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, dayStep, eventType, fnum, fstr, isHidden, isProblem, parseDailySummary, rOf, senderHealth, sideOf, type SenderHealth } from '../lib/botEvents'
+import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, alertText, cleanText, clearedAt, conditionSubject, dayStep, eventType, fnum, fstr, isCleared, isHidden, isProblem, parseDailySummary, rOf, senderHealth, sideOf, type SenderHealth } from '../lib/botEvents'
 import { CountUp, EASE, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 
 const KL = 'Asia/Kuala_Lumpur'
@@ -341,6 +342,7 @@ function Feed({ alerts, now, strategy, names }: { alerts: BotAlert[]; now: numbe
       }),
     [alerts, filter, strategy],
   )
+  const cleared = useMemo(() => clearedAt(alerts), [alerts])
   const groups = useMemo(() => {
     const out: { day: string; items: BotAlert[] }[] = []
     for (const a of shown) {
@@ -388,7 +390,7 @@ function Feed({ alerts, now, strategy, names }: { alerts: BotAlert[]; now: numbe
             </div>
             <motion.ul className="bot-msgs" variants={listVariants} initial="hidden" animate="show">
               {g.items.map((a) => (
-                <Message key={a.id} a={a} now={now} tag={names && !fstr(a, 'strategy') ? 'System' : null} />
+                <Message key={a.id} a={a} now={now} tag={names && !fstr(a, 'strategy') ? 'System' : null} clearedTime={cleared.get(a.id) ?? null} />
               ))}
             </motion.ul>
           </div>
@@ -399,12 +401,14 @@ function Feed({ alerts, now, strategy, names }: { alerts: BotAlert[]; now: numbe
 }
 
 /** One Telegram-style message. Each type gets its own layout; tap to see the exact Telegram text. */
-function Message({ a, tag }: { a: BotAlert; now: number; tag?: string | null }) {
+function Message({ a, tag, clearedTime }: { a: BotAlert; now: number; tag?: string | null; clearedTime?: string | null }) {
   const [open, setOpen] = useState(false)
   const t = eventType(a)
   const time = klTime(a.sent_at)
   const raw = a.telegram_text ?? a.body
-  const canOpen = Boolean(raw && (a.telegram_text || t === 'summary.daily' || (a.body?.length ?? 0) > 90))
+  const shown = alertText(a)
+  // Offer the raw text only when it says more than the card does.
+  const canOpen = Boolean(raw && (t === 'summary.daily' || (a.telegram_text && cleanText(a.telegram_text) !== shown) || (!a.telegram_text && (a.body?.length ?? 0) > 160)))
 
   if (t === 'day.skip')
     return (
@@ -491,7 +495,7 @@ function Message({ a, tag }: { a: BotAlert; now: number; tag?: string | null }) 
               ))}
             </ul>
           ) : (
-            !d.check && <p className="msg-text">{clean(a.title)}</p>
+            !d.check && <p className="msg-text">{cleanText(a.title)}</p>
           )}
         </>
       )
@@ -508,15 +512,18 @@ function Message({ a, tag }: { a: BotAlert; now: number; tag?: string | null }) 
     case 'host.heartbeat_stale':
     case 'host.candle_divergence':
     case 'host.divergence_unchecked': {
-      tone = a.severity === 'crit' ? 'crit' : a.severity === 'warn' ? 'warn' : 'info'
-      icon = t.startsWith('watchdog.calendar') ? <CalendarBlank size={18} weight="bold" /> : tone === 'crit' ? <Siren size={18} weight="fill" /> : tone === 'warn' ? <WarningCircle size={18} weight="fill" /> : <Info size={18} weight="bold" />
+      const ok = isCleared(a)
+      const subject = conditionSubject(a)
+      tone = ok ? 'ok' : clearedTime ? 'past' : a.severity === 'crit' ? 'crit' : a.severity === 'warn' ? 'warn' : 'info'
+      icon = ok ? <CheckCircle size={18} weight="fill" /> : t.startsWith('watchdog.calendar') ? <CalendarBlank size={18} weight="bold" /> : a.severity === 'crit' ? <Siren size={18} weight="fill" /> : a.severity === 'warn' ? <WarningCircle size={18} weight="fill" /> : <Info size={18} weight="bold" />
+      const heading = ok ? (t === 'watchdog.price_stall' ? `${subject ?? 'Price feed'} back to normal` : `Cleared: ${TYPE_HEADING[t]?.toLowerCase()}${subject ? ` (${subject})` : ''}`) : TYPE_HEADING[t]
       body = (
         <>
           <div className="msg-head">
-            <b>{TYPE_HEADING[t]}</b>
+            <b>{heading}</b>
+            {clearedTime && <span className="pill pill--prob">Cleared {klTime(clearedTime)}</span>}
           </div>
-          <p className="msg-text">{clean(a.title)}</p>
-          {a.body && !canOpen && <p className="msg-sub">{a.body}</p>}
+          <p className="msg-text">{shown}</p>
         </>
       )
       break
@@ -526,8 +533,7 @@ function Message({ a, tag }: { a: BotAlert; now: number; tag?: string | null }) 
       icon = <Info size={18} weight="bold" />
       body = (
         <>
-          <p className="msg-text">{clean(a.title)}</p>
-          {a.body && !canOpen && <p className="msg-sub">{a.body}</p>}
+          <p className="msg-text">{shown}</p>
         </>
       )
   }
@@ -676,6 +682,3 @@ function dayLabel(d: string, now: number) {
   const y = new Date(now - 86_400_000).toLocaleDateString('en-CA', { timeZone: KL })
   return d === today ? 'Today' : d === y ? 'Yesterday' : fmtDay(d)
 }
-
-/** Telegram texts start with level emoji ("🔴 ", "🟢 ⚪ ", "⚠️ WATCHDOG ALERT: "); the card already says that. */
-const clean = (t: string) => t.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '').replace(/^WATCHDOG (ALERT|info|cleared):\s*/i, '')

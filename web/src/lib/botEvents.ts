@@ -1,4 +1,5 @@
 import type { BotAlert, StatusPayload } from '../types'
+import { tickHealth } from './useBot'
 
 /**
  * Turns bot_alerts rows (old 2026-12-11 shape or the 2026-12-17 handover shape) into feed events,
@@ -79,7 +80,39 @@ export function senderOf(a: BotAlert): Sender {
 }
 
 export const isHidden = (a: BotAlert) => eventType(a) === 'watchdog.test'
+
+/** "Watchdog cleared: stall:GBPUSD" / "✅ WATCHDOG cleared: …" — a recovery notice, not a problem. */
+export const isCleared = (a: BotAlert) => /\bcleared\b/i.test(a.title) || /^✅/.test(a.telegram_text ?? '')
+
+/** The watchdog condition key ("stall:GBPUSD", "calendar:bls"), from fields.key or the title. */
+export function conditionKey(a: BotAlert): string | null {
+  const k = fstr(a, 'key')
+  if (k) return k
+  const m = a.title.match(/\b((?:stall|calendar|calinfo|log|cronlog|host):[A-Za-z0-9_.-]+)/)
+  return m ? m[1] : null
+}
+
+/** id → when it was cleared, for alerts followed by a matching "cleared" notice. */
+export function clearedAt(alerts: BotAlert[]): Map<number, string> {
+  const out = new Map<number, string>()
+  const byTime = [...alerts].sort((x, y) => (x.sent_at < y.sent_at ? -1 : 1))
+  const open = new Map<string, BotAlert[]>()
+  for (const a of byTime) {
+    const k = conditionKey(a)
+    if (!k) continue
+    if (isCleared(a)) {
+      for (const o of open.get(k) ?? []) out.set(o.id, a.sent_at)
+      open.delete(k)
+    } else open.set(k, [...(open.get(k) ?? []), a])
+  }
+  return out
+}
+
+/** For Home's "needs you": red (high/crit) alerts that haven't been cleared since. */
+export const needsAttention = (a: BotAlert, cleared: Map<number, string>) => !isHidden(a) && !isCleared(a) && a.severity === 'crit' && !cleared.has(a.id)
+
 export const isProblem = (a: BotAlert) => {
+  if (isCleared(a)) return false
   const t = eventType(a)
   return a.severity !== 'info' || t === 'bot.error' || t === 'watchdog.price_stall' || t === 'watchdog.dropped_alert' || t === 'watchdog.calendar_alert' || t === 'host.container_down' || t === 'host.duplicate_process' || t === 'host.heartbeat_stale'
 }
@@ -136,13 +169,15 @@ export function senderHealth(alerts: BotAlert[], status: { captured_at: string; 
 
   const pusher: SenderHealth = { sender: 'pusher', label: 'Status pusher', last: status?.captured_at ?? null, level: !status ? 'idle' : snapAge >= 30 ? 'crit' : snapAge >= 10 ? 'warn' : 'ok', note: !status ? 'Not set up yet' : 'Every 2 min' }
 
-  const tickAge = mins(h.last_tick_at)
+  // last_tick_at is the start of the newest 15-min TICKS slot, so judge it with tickHealth.
+  const tk = status ? tickHealth(status.payload, now) : { level: 'idle' as const, text: '' }
   const bot: SenderHealth = {
     sender: 'bot',
     label: 'Bot',
-    last: h.last_tick_at ?? lastBy('bot'),
-    level: !status ? 'idle' : !fresh ? 'idle' : !h.last_tick_at ? 'idle' : tickAge > 15 ? 'crit' : tickAge > 5 ? 'warn' : 'ok',
-    note: h.last_tick_at ? 'Last price tick' : 'Trades and errors',
+    // Healthy ticks: the bot was seen alive in the newest snapshot. Otherwise show when the newest tick slot began.
+    last: tk.level === 'ok' && status ? status.captured_at : h.last_tick_at ?? lastBy('bot'),
+    level: !status || !fresh ? 'idle' : tk.level,
+    note: tk.level === 'idle' && tk.text ? tk.text : h.ticks_last_15m != null ? `${h.ticks_last_15m.toLocaleString()} ticks in the last 15-min slot` : 'Trades and errors',
   }
 
   const lastDaily = lastBy('daily_summary')
@@ -206,3 +241,19 @@ export function parseDailySummary(text: string | null | undefined) {
     trades: find(/^Trades: /),
   }
 }
+
+/** Telegram texts start with level emoji ("🔴 ", "🟢 ⚪ ", "⚠️ WATCHDOG ALERT: "); the card already says that. */
+export const cleanText = (t: string) => t.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '').replace(/^WATCHDOG (ALERT|info|cleared):\s*/i, '').trim()
+
+/**
+ * The line to show on a card. The pusher sends a short label as title ("Spread ceiling",
+ * "Watchdog: stall:GBPUSD") and the real text in body; older or simpler senders put it all in title.
+ */
+export function alertText(a: BotAlert): string {
+  const label = a.title.length <= 48 && !/[.;—–]|\s--\s/.test(a.title)
+  if (a.body && label) return cleanText(a.body)
+  return cleanText(a.title)
+}
+
+/** "stall:GBPUSD" → "GBPUSD"; used to say what recovered. */
+export const conditionSubject = (a: BotAlert) => conditionKey(a)?.split(':').slice(1).join(':') ?? null

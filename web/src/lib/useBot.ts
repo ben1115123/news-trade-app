@@ -92,13 +92,37 @@ export function isProblemAlert(a: BotAlert): boolean {
 }
 
 /** Human-readable list of health problems in a snapshot. Empty = all good. */
+/**
+ * Price-tick freshness. health.last_tick_at is the START of the newest 15-min TICKS slot
+ * (:00/:15/:30/:45), so 0–14 min old is normal. Same rule as the feed watchdog: alarm on a
+ * slot with 0 ticks, or when the newest slot is over 35 min old (two slots missed). Judged
+ * against the snapshot's own time (a stale snapshot has its own warning); off while FX is closed.
+ */
+export function tickHealth(p: StatusPayload, now: number): { level: 'ok' | 'warn' | 'crit' | 'idle'; text: string } {
+  const h = p.health ?? {}
+  const at = p.generated_at ? Date.parse(p.generated_at) : now
+  if (fxClosed(at)) return { level: 'idle', text: 'FX market closed' }
+  if (h.ticks_last_15m === 0) return { level: 'crit', text: 'No price ticks in the last 15-min slot' }
+  if (!h.last_tick_at) return { level: 'idle', text: '' }
+  const lag = (at - Date.parse(h.last_tick_at)) / 60000
+  if (lag > 35) return { level: 'crit', text: `No price ticks for ${Math.round(lag)} min` }
+  if (lag > 20) return { level: 'warn', text: `Price ticks ${Math.round(lag)} min behind` }
+  return { level: 'ok', text: `${h.ticks_last_15m ?? '—'} ticks in the last slot` }
+}
+
+/** FX closes Friday ~22:00Z and reopens Sunday ~22:00Z; keep a 1 h margin either side. */
+export function fxClosed(t: number): boolean {
+  const d = new Date(t)
+  const day = d.getUTCDay()
+  const hr = d.getUTCHours() + d.getUTCMinutes() / 60
+  return (day === 5 && hr >= 21) || day === 6 || (day === 0 && hr < 23)
+}
+
 export function healthProblems(p: StatusPayload, now: number): string[] {
   const h = p.health ?? {}
   const out: string[] = []
-  if (h.last_tick_at) {
-    const m = (now - Date.parse(h.last_tick_at)) / 60000
-    if (m > 5) out.push(`No ticks for ${Math.round(m)}m`)
-  }
+  const t = tickHealth(p, now)
+  if (t.level !== 'ok' && t.level !== 'idle') out.push(t.text)
   if ((h.restart_count ?? 0) > 0) out.push(`Bot restarted ${h.restart_count}×`)
   if ((h.ig_session_errors_today ?? 0) > 0) out.push(`${h.ig_session_errors_today} IG session errors today`)
   // One or two recovered drops a day are normal; flag only when it keeps happening.
