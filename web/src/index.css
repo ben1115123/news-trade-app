@@ -997,3 +997,5 @@ button.up-card { text-align: left; color: inherit; font: inherit; }
 .notif-actions .btn--ghost { color: var(--text); height: 40px; padding: 0 16px; border-radius: 12px; font-weight: 700; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); }
 .notif .banner { margin: 10px 0 0; }
 @media (prefers-reduced-motion: reduce) { .switch span { transition: none; } }
+.msg--test .msg-ic { color: var(--muted); border-style: dashed; }
+.msg--test .msg-bubble { border-style: dashed; background: rgba(255, 255, 255, 0.04); }

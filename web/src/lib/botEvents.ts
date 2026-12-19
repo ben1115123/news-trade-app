@@ -46,6 +46,7 @@ export const TYPE_HEADING: Partial<Record<EventType, string>> = {
   'host.heartbeat_stale': 'Heartbeat stale',
   'host.candle_divergence': 'Candle source divergence',
   'host.divergence_unchecked': 'Divergence unchecked',
+  'pusher.online': 'Status pusher online',
 }
 
 export function eventType(a: BotAlert): EventType {
@@ -79,7 +80,9 @@ export function senderOf(a: BotAlert): Sender {
   return 'bot'
 }
 
-export const isHidden = (a: BotAlert) => eventType(a) === 'watchdog.test'
+/** Watchdog test sends (and any other *.test): shown in the feed as muted "Test" cards, never pushed,
+ *  never a problem (trading-system chat, 2026-12-19). */
+export const isTest = (a: BotAlert) => eventType(a) === 'watchdog.test' || (a.type ?? '').endsWith('.test')
 
 /** "Watchdog cleared: stall:GBPUSD" / "✅ WATCHDOG cleared: …" — a recovery notice, not a problem. */
 export const isCleared = (a: BotAlert) => /\bcleared\b/i.test(a.title) || /^✅/.test(a.telegram_text ?? '')
@@ -109,10 +112,10 @@ export function clearedAt(alerts: BotAlert[]): Map<number, string> {
 }
 
 /** For Home's "needs you": red (high/crit) alerts that haven't been cleared since. */
-export const needsAttention = (a: BotAlert, cleared: Map<number, string>) => !isHidden(a) && !isCleared(a) && a.severity === 'crit' && !cleared.has(a.id)
+export const needsAttention = (a: BotAlert, cleared: Map<number, string>) => !isTest(a) && !isCleared(a) && a.severity === 'crit' && !cleared.has(a.id)
 
 export const isProblem = (a: BotAlert) => {
-  if (isCleared(a)) return false
+  if (isCleared(a) || isTest(a)) return false
   const t = eventType(a)
   return a.severity !== 'info' || t === 'bot.error' || t === 'watchdog.price_stall' || t === 'watchdog.dropped_alert' || t === 'watchdog.calendar_alert' || t === 'host.container_down' || t === 'host.duplicate_process' || t === 'host.heartbeat_stale'
 }
@@ -161,7 +164,7 @@ export type SenderHealth = { sender: Sender; label: string; last: string | null;
  * - Watchdog: only messages on problems, so judge its last run from the snapshot; >35 min amber, >60 red.
  */
 export function senderHealth(alerts: BotAlert[], status: { captured_at: string; payload: StatusPayload } | null, now: number): SenderHealth[] {
-  const lastBy = (s: Sender) => alerts.filter((a) => senderOf(a) === s && !isHidden(a)).reduce<string | null>((m, a) => (!m || a.sent_at > m ? a.sent_at : m), null)
+  const lastBy = (s: Sender) => alerts.filter((a) => senderOf(a) === s).reduce<string | null>((m, a) => (!m || a.sent_at > m ? a.sent_at : m), null)
   const mins = (iso: string | null | undefined) => (iso ? (now - Date.parse(iso)) / 60000 : Infinity)
   const h = status?.payload.health ?? {}
   const snapAge = mins(status?.captured_at)

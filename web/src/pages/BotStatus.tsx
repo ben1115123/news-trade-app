@@ -6,6 +6,7 @@ import { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle'
 import { CalendarBlank } from '@phosphor-icons/react/dist/csr/CalendarBlank'
 import { CaretDown } from '@phosphor-icons/react/dist/csr/CaretDown'
 import { ChartLineUp } from '@phosphor-icons/react/dist/csr/ChartLineUp'
+import { Flask } from '@phosphor-icons/react/dist/csr/Flask'
 import { Info } from '@phosphor-icons/react/dist/csr/Info'
 import { Pause } from '@phosphor-icons/react/dist/csr/Pause'
 import { Siren } from '@phosphor-icons/react/dist/csr/Siren'
@@ -15,7 +16,7 @@ import { faultList, strategiesOf, strategyName } from '../lib/strategies'
 import { ago, klDateTime, klTime, num, until } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { ageMinutes, freshnessLevel, fxClosed, healthProblems, useBot } from '../lib/useBot'
-import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, alertText, cleanText, clearedAt, conditionSubject, dayStep, eventType, fnum, fstr, isCleared, isHidden, isProblem, parseDailySummary, rOf, senderHealth, sideOf, type SenderHealth } from '../lib/botEvents'
+import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, alertText, cleanText, clearedAt, conditionSubject, dayStep, eventType, fnum, fstr, isCleared, isProblem, isTest, parseDailySummary, rOf, senderHealth, sideOf, type SenderHealth } from '../lib/botEvents'
 import NotificationsCard from '../components/NotificationsCard'
 import { CountUp, EASE, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 
@@ -335,7 +336,6 @@ function Feed({ alerts, now, strategy, names }: { alerts: BotAlert[]; now: numbe
   const shown = useMemo(
     () =>
       alerts.filter((a) => {
-        if (isHidden(a)) return false
         // With several strategies, show the picked one's messages plus system-wide ones (no strategy tag).
         const tag = fstr(a, 'strategy')
         if (strategy && tag && tag !== strategy.id) return false
@@ -421,6 +421,40 @@ function Message({ a, tag, clearedTime }: { a: BotAlert; now: number; tag?: stri
         <Pause size={13} weight="fill" />
         {a.title}
         <span>{time}</span>
+      </motion.li>
+    )
+
+  if (isTest(a))
+    return (
+      <motion.li variants={itemVariants} className="msg msg--test">
+        <span className="msg-ic">
+          <Flask size={18} weight="duotone" />
+        </span>
+        <motion.div className="msg-bubble" onClick={canOpen ? () => (tick(), setOpen(!open)) : undefined} {...(canOpen ? press : {})} role={canOpen ? 'button' : undefined} aria-expanded={canOpen ? open : undefined}>
+          <div className="msg-head">
+            <b>{t === 'watchdog.test' ? 'Watchdog test' : 'Test message'}</b>
+            <span className="pill pill--dtd">Test</span>
+          </div>
+          <p className="msg-text">{shown}</p>
+          <AnimatePresence initial={false}>
+            {open && raw && (
+              <motion.pre className="msg-raw" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease: EASE }}>
+                {raw}
+              </motion.pre>
+            )}
+          </AnimatePresence>
+          <div className="msg-foot">
+            {tag && <span className="msg-tag">{tag}</span>}
+            {canOpen && (
+              <span className="msg-more">
+                {open ? 'Hide' : 'Telegram text'} <CaretDown size={11} weight="bold" style={{ transform: open ? 'rotate(180deg)' : undefined }} />
+              </span>
+            )}
+            <span className="msg-time" title={klDateTime(a.sent_at)}>
+              {time}
+            </span>
+          </div>
+        </motion.div>
       </motion.li>
     )
 
@@ -538,6 +572,11 @@ function Message({ a, tag, clearedTime }: { a: BotAlert; now: number; tag?: stri
       icon = <Info size={18} weight="bold" />
       body = (
         <>
+          {TYPE_HEADING[t] && (
+            <div className="msg-head">
+              <b>{TYPE_HEADING[t]}</b>
+            </div>
+          )}
           <p className="msg-text">{shown}</p>
         </>
       )
