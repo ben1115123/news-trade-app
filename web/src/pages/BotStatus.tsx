@@ -14,7 +14,7 @@ import type { BotAlert, StatusPayload, StrategyStatus } from '../types'
 import { faultList, strategiesOf, strategyName } from '../lib/strategies'
 import { ago, klDateTime, klTime, num, until } from '../lib/time'
 import { useNow } from '../lib/useNow'
-import { ageMinutes, freshnessLevel, healthProblems, useBot } from '../lib/useBot'
+import { ageMinutes, freshnessLevel, fxClosed, healthProblems, useBot } from '../lib/useBot'
 import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, alertText, cleanText, clearedAt, conditionSubject, dayStep, eventType, fnum, fstr, isCleared, isHidden, isProblem, parseDailySummary, rOf, senderHealth, sideOf, type SenderHealth } from '../lib/botEvents'
 import NotificationsCard from '../components/NotificationsCard'
 import { CountUp, EASE, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
@@ -152,7 +152,9 @@ function DayHero({ s, captured, now, many }: { s: StrategyStatus; captured: stri
   const t = s.today ?? {}
   const st = dayStep(t.state)
   const inPos = st.code === 'IN POSITION' || st.code === 'EXITING'
-  const label = st.end === 'skip' ? 'No trade today' : st.end === 'fault' ? st.code : st.code === 'UNKNOWN' ? '—' : sentence(st.code)
+  // Weekends: the pusher sends no state while FX is closed.
+  const closed = !t.state && fxClosed(now)
+  const label = closed ? 'Market closed' : st.end === 'skip' ? 'No trade today' : st.end === 'fault' ? st.code : st.code === 'UNKNOWN' ? '—' : sentence(st.code)
   return (
     <motion.section className={'glass glass--hero bot-hero bot-hero--' + level + (st.end === 'fault' ? ' bot-hero--fault' : '')} {...fadeUp}>
       <span className="hero-glow" aria-hidden="true" />
@@ -170,6 +172,7 @@ function DayHero({ s, captured, now, many }: { s: StrategyStatus; captured: stri
       <div className="bot-state-row">
         <div>
           <div className={'bot-state' + (st.end === 'fault' ? ' bot-state--fault' : inPos ? ' bot-state--pos' : '')}>{label}</div>
+          {closed && <div className="sub" style={{ margin: '2px 0 0' }}>FX reopens Monday morning KL. The next Asian day starts then.</div>}
           {st.end === 'skip' && <div className="sub" style={{ margin: '2px 0 0' }}>{SKIP_TEXT[st.code] ?? st.code}</div>}
           {t.next_event?.label && st.end !== 'skip' && (
             <div className="sub" style={{ margin: '2px 0 0' }}>
@@ -184,7 +187,7 @@ function DayHero({ s, captured, now, many }: { s: StrategyStatus; captured: stri
         )}
       </div>
 
-      <Stepper state={t.state} />
+      {!closed && <Stepper state={t.state} />}
 
       {(t.range_high != null || t.entry != null) && (
         <div className="bot-levels">

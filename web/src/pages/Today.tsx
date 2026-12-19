@@ -9,7 +9,7 @@ import type { BotAlert, NbaGame, NewsItem, Scoreboard } from '../types'
 import { ago, klTime, num } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { useSession } from '../lib/useSession'
-import { ageMinutes, freshnessLevel, healthProblems, stateClass, useBot } from '../lib/useBot'
+import { ageMinutes, freshnessLevel, fxClosed, healthProblems, stateClass, useBot } from '../lib/useBot'
 import { alertText, clearedAt, needsAttention } from '../lib/botEvents'
 import { klDay, logoOf, Score, Section, useSnapshot } from './Nba'
 import { kicker as cyberKicker, parseKev } from './Cyber'
@@ -191,7 +191,7 @@ function BotCard({ session, bot, now }: { session: boolean; bot: ReturnType<type
                 <b>{strategyName(s)}</b>
                 <em>{s.trades ?? 0}/{s.target ?? 30} trades{(s.faults ?? 0) > 0 ? ` · ${s.faults} fault${(s.faults ?? 0) > 1 ? 's' : ''}` : ''}</em>
               </span>
-              <span className={'home-strat-state ' + stateClass(s.today?.state)}>{(s.today?.state ?? '—').replaceAll('_', ' ').toLowerCase()}</span>
+              <span className={'home-strat-state ' + stateClass(s.today?.state)}>{s.today?.state ? s.today.state.replaceAll('_', ' ').toLowerCase() : fxClosed(now) ? 'market closed' : '—'}</span>
               <b className={'num ' + ((s.cum_r ?? 0) >= 0 ? 'tone-pos' : 'tone-neg')}>{num(s.cum_r, 2, true)}R</b>
             </li>
           ))}
@@ -207,7 +207,7 @@ function BotCard({ session, bot, now }: { session: boolean; bot: ReturnType<type
       <div className="home-bot-row">
         <div>
           <div className="small muted">{strategyName(v)} · today</div>
-          <div className={'home-bot-state ' + stateClass(v.today?.state)}>{(v.today?.state ?? '—').replaceAll('_', ' ')}</div>
+          <div className={'home-bot-state ' + stateClass(v.today?.state)}>{v.today?.state ? v.today.state.replaceAll('_', ' ') : fxClosed(now) ? 'Market closed' : '—'}</div>
         </div>
         <div className={'home-bot-r num ' + (r >= 0 ? 'tone-pos' : 'tone-neg')}>{num(v.cum_r, 2, true)}R</div>
       </div>

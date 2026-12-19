@@ -1,5 +1,5 @@
 import type { BotAlert, StatusPayload } from '../types'
-import { tickHealth } from './useBot'
+import { fxClosed, tickHealth } from './useBot'
 
 /**
  * Turns bot_alerts rows (old 2026-12-11 shape or the 2026-12-17 handover shape) into feed events,
@@ -199,8 +199,9 @@ export function senderHealth(alerts: BotAlert[], status: { captured_at: string; 
     sender: 'feed_watchdog',
     label: 'Feed watchdog',
     last: wdRun ?? lastBy('feed_watchdog'),
-    level: !wdRun ? 'idle' : wdAge > 60 ? 'crit' : wdAge > 35 ? 'warn' : 'ok',
-    note: wdRun ? 'Checks every 15 min · speaks on problems' : 'Speaks only on problems',
+    // It only runs while FX is open, so a weekend gap is expected, not a problem.
+    level: !wdRun ? 'idle' : fxClosed(now) ? 'idle' : wdAge > 60 ? 'crit' : wdAge > 35 ? 'warn' : 'ok',
+    note: fxClosed(now) ? 'Paused while FX is closed' : wdRun ? 'Checks every 15 min · speaks on problems' : 'Speaks only on problems',
   }
   return [bot, daily, watchdog, pusher]
 }
