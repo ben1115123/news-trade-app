@@ -550,12 +550,14 @@ function Message({ a, tag, clearedTime }: { a: BotAlert; now: number; tag?: stri
     case 'host.duplicate_process':
     case 'host.heartbeat_stale':
     case 'host.candle_divergence':
-    case 'host.divergence_unchecked': {
+    case 'host.divergence_unchecked':
+    case 'pusher.stale':
+    case 'pusher.recovered': {
       const ok = isCleared(a)
       const subject = conditionSubject(a)
       tone = ok ? 'ok' : clearedTime ? 'past' : a.severity === 'crit' ? 'crit' : a.severity === 'warn' ? 'warn' : 'info'
       icon = ok ? <CheckCircle size={18} weight="fill" /> : t.startsWith('watchdog.calendar') ? <CalendarBlank size={18} weight="bold" /> : a.severity === 'crit' ? <Siren size={18} weight="fill" /> : a.severity === 'warn' ? <WarningCircle size={18} weight="fill" /> : <Info size={18} weight="bold" />
-      const heading = ok ? (t === 'watchdog.price_stall' ? `${subject ?? 'Price feed'} back to normal` : `Cleared: ${TYPE_HEADING[t]?.toLowerCase()}${subject ? ` (${subject})` : ''}`) : TYPE_HEADING[t]
+      const heading = ok && t !== 'pusher.recovered' ? (t === 'watchdog.price_stall' ? `${subject ?? 'Price feed'} back to normal` : `Cleared: ${TYPE_HEADING[t]?.toLowerCase()}${subject ? ` (${subject})` : ''}`) : TYPE_HEADING[t]
       body = (
         <>
           <div className="msg-head">

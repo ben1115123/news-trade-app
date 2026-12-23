@@ -18,6 +18,8 @@ export type EventType =
   | 'watchdog.test'
   | 'day.skip'
   | 'pusher.online'
+  | 'pusher.stale'
+  | 'pusher.recovered'
   | 'bot.warning'
   | 'host.container_down'
   | 'host.duplicate_process'
@@ -30,7 +32,7 @@ const KNOWN = new Set<EventType>([
   'trade.opened', 'trade.closed', 'bot.error', 'bot.warning', 'summary.daily',
   'watchdog.price_stall', 'watchdog.calendar_alert', 'watchdog.calendar_info', 'watchdog.dropped_alert', 'watchdog.test',
   'host.container_down', 'host.duplicate_process', 'host.heartbeat_stale', 'host.candle_divergence', 'host.divergence_unchecked',
-  'day.skip', 'pusher.online',
+  'day.skip', 'pusher.online', 'pusher.stale', 'pusher.recovered',
 ])
 
 /** Short headings for alert types whose text comes straight from Telegram. */
@@ -47,6 +49,8 @@ export const TYPE_HEADING: Partial<Record<EventType, string>> = {
   'host.candle_divergence': 'Candle source divergence',
   'host.divergence_unchecked': 'Divergence unchecked',
   'pusher.online': 'Status pusher online',
+  'pusher.stale': 'Server silent',
+  'pusher.recovered': 'Server back to normal',
 }
 
 export function eventType(a: BotAlert): EventType {
@@ -85,7 +89,7 @@ export function senderOf(a: BotAlert): Sender {
 export const isTest = (a: BotAlert) => eventType(a) === 'watchdog.test' || (a.type ?? '').endsWith('.test')
 
 /** "Watchdog cleared: stall:GBPUSD" / "✅ WATCHDOG cleared: …" — a recovery notice, not a problem. */
-export const isCleared = (a: BotAlert) => /\bcleared\b/i.test(a.title) || /^✅/.test(a.telegram_text ?? '')
+export const isCleared = (a: BotAlert) => a.type === 'pusher.recovered' || /\bcleared\b/i.test(a.title) || /^✅/.test(a.telegram_text ?? '')
 
 /** The watchdog condition key ("stall:GBPUSD", "calendar:bls"), from fields.key or the title. */
 export function conditionKey(a: BotAlert): string | null {

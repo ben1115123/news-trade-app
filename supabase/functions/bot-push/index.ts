@@ -10,6 +10,7 @@
 //
 // What buzzes (Ben, 2026-12-17/18):
 //   always (even in quiet hours): red alerts — severity crit (bot.error, price stall, host.container_down …)
+//                                 plus pusher.stale / pusher.recovered (server silent / back, from pg_cron)
 //   per device setting:           trades (opened/closed), the 07:00 KL daily summary, "back to normal"
 //   never:                        warnings, calendar notices, watchdog tests
 // Quiet hours (optional, per device): 23:00–07:00 KL.
@@ -78,6 +79,7 @@ const HEADING: Record<string, string> = {
   'host.container_down': 'Bot container down',
   'host.duplicate_process': 'Duplicate bot process',
   'host.heartbeat_stale': 'Heartbeat stale',
+  'pusher.stale': 'Server silent',
 }
 const cleanText = (t: string) => t.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '').replace(/^WATCHDOG (ALERT|info|cleared):\s*/i, '').trim()
 function alertText(a: Alert) {
@@ -135,6 +137,10 @@ export function decide(a: Alert): Push | null {
   if (cleared && (t === 'watchdog.price_stall' || t.startsWith('host.'))) {
     const subject = a.title.match(/\b(?:stall|host):([A-Za-z0-9_.-]+)/)?.[1]
     return { category: 'alerts', urgent: false, title: `${subject ?? 'Feed'} back to normal`, body: short(alertText(a)), tag: `clear-${a.id}` }
+  }
+  // The all-clear for a "Server silent" alert always follows it, quiet hours included.
+  if (t === 'pusher.recovered') {
+    return { category: 'alerts', urgent: true, title: 'Server back to normal', body: short(alertText(a)), tag: `clear-${a.id}` }
   }
   if (a.severity === 'crit' && !cleared) {
     return { category: 'alerts', urgent: true, title: HEADING[t] ?? 'Bot alert', body: short(alertText(a)), tag: `alert-${a.id}` }
