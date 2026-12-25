@@ -1,5 +1,6 @@
 import type { BotAlert, StatusPayload } from '../types'
-import { fxClosed, tickHealth } from './useBot'
+import { fxClosed, fxHoliday } from './marketHours'
+import { tickHealth } from './useBot'
 
 /**
  * Turns bot_alerts rows (old 2026-12-11 shape or the 2026-12-17 handover shape) into feed events,
@@ -115,11 +116,25 @@ export function clearedAt(alerts: BotAlert[]): Map<number, string> {
   return out
 }
 
+/**
+ * A "no prices" alert sent while FX is shut for a holiday: expected, not a fault. Deliberately
+ * narrow — other heartbeats, other mismatches and server alerts still count. Same rule as
+ * private.is_holiday_noise() in the database, which skips the phone notification.
+ */
+export function isHolidayNoise(a: BotAlert): boolean {
+  if (!fxHoliday(Date.parse(a.sent_at))) return false
+  const text = `${a.title} ${a.body ?? ''}`
+  if (a.type === 'watchdog.price_stall') return true
+  if (a.type === 'host.heartbeat_stale') return /candle_stream/i.test(text)
+  if (a.type === 'bot.error') return /NOT on the price stream/i.test(text) || /instrument MISMATCH: marketStatus '[A-Z_]+' != 'TRADEABLE'\s*$/i.test(text)
+  return false
+}
+
 /** For Home's "needs you": red (high/crit) alerts that haven't been cleared since. */
-export const needsAttention = (a: BotAlert, cleared: Map<number, string>) => !isTest(a) && !isCleared(a) && a.severity === 'crit' && !cleared.has(a.id)
+export const needsAttention = (a: BotAlert, cleared: Map<number, string>) => !isTest(a) && !isCleared(a) && !isHolidayNoise(a) && a.severity === 'crit' && !cleared.has(a.id)
 
 export const isProblem = (a: BotAlert) => {
-  if (isCleared(a) || isTest(a)) return false
+  if (isCleared(a) || isTest(a) || isHolidayNoise(a)) return false
   const t = eventType(a)
   return a.severity !== 'info' || t === 'bot.error' || t === 'watchdog.price_stall' || t === 'watchdog.dropped_alert' || t === 'watchdog.calendar_alert' || t === 'host.container_down' || t === 'host.duplicate_process' || t === 'host.heartbeat_stale'
 }
@@ -207,8 +222,8 @@ export function senderHealth(alerts: BotAlert[], status: { captured_at: string; 
     label: 'Feed watchdog',
     last: wdRun ?? lastBy('feed_watchdog'),
     // It only runs while FX is open, so a weekend gap is expected, not a problem.
-    level: !wdRun ? 'idle' : fxClosed(now) ? 'idle' : wdAge > 60 ? 'crit' : wdAge > 35 ? 'warn' : 'ok',
-    note: fxClosed(now) ? 'Paused while FX is closed' : wdRun ? 'Checks every 15 min · speaks on problems' : 'Speaks only on problems',
+    level: !wdRun ? 'idle' : fxClosed(now) && wdAge > 35 ? 'idle' : wdAge > 60 ? 'crit' : wdAge > 35 ? 'warn' : 'ok',
+    note: fxClosed(now) && wdAge > 35 ? 'Paused while FX is closed' : wdRun ? 'Checks every 15 min · speaks on problems' : 'Speaks only on problems',
   }
   return [bot, daily, watchdog, pusher]
 }

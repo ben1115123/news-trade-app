@@ -15,8 +15,9 @@ import type { BotAlert, StatusPayload, StrategyStatus } from '../types'
 import { faultList, strategiesOf, strategyName } from '../lib/strategies'
 import { ago, klDateTime, klTime, num, until } from '../lib/time'
 import { useNow } from '../lib/useNow'
-import { ageMinutes, freshnessLevel, fxClosed, healthProblems, useBot } from '../lib/useBot'
-import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, alertText, cleanText, clearedAt, conditionSubject, dayStep, eventType, fnum, fstr, isCleared, isProblem, isTest, parseDailySummary, rOf, senderHealth, sideOf, type SenderHealth } from '../lib/botEvents'
+import { closedNote, fxClosed } from '../lib/marketHours'
+import { ageMinutes, freshnessLevel, healthProblems, useBot } from '../lib/useBot'
+import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, alertText, cleanText, clearedAt, conditionSubject, dayStep, eventType, fnum, fstr, isCleared, isHolidayNoise, isProblem, isTest, parseDailySummary, rOf, senderHealth, sideOf, type SenderHealth } from '../lib/botEvents'
 import NotificationsCard from '../components/NotificationsCard'
 import { CountUp, EASE, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 
@@ -173,7 +174,7 @@ function DayHero({ s, captured, now, many }: { s: StrategyStatus; captured: stri
       <div className="bot-state-row">
         <div>
           <div className={'bot-state' + (st.end === 'fault' ? ' bot-state--fault' : inPos ? ' bot-state--pos' : '')}>{label}</div>
-          {closed && <div className="sub" style={{ margin: '2px 0 0' }}>FX reopens Monday morning KL. The next Asian day starts then.</div>}
+          {closed && <div className="sub" style={{ margin: '2px 0 0' }}>{closedNote(now)}</div>}
           {st.end === 'skip' && <div className="sub" style={{ margin: '2px 0 0' }}>{SKIP_TEXT[st.code] ?? st.code}</div>}
           {t.next_event?.label && st.end !== 'skip' && (
             <div className="sub" style={{ margin: '2px 0 0' }}>
@@ -555,14 +556,15 @@ function Message({ a, tag, clearedTime }: { a: BotAlert; now: number; tag?: stri
     case 'pusher.recovered': {
       const ok = isCleared(a)
       const subject = conditionSubject(a)
-      tone = ok ? 'ok' : clearedTime ? 'past' : a.severity === 'crit' ? 'crit' : a.severity === 'warn' ? 'warn' : 'info'
+      const holiday = !ok && isHolidayNoise(a)
+      tone = ok ? 'ok' : clearedTime || holiday ? 'past' : a.severity === 'crit' ? 'crit' : a.severity === 'warn' ? 'warn' : 'info'
       icon = ok ? <CheckCircle size={18} weight="fill" /> : t.startsWith('watchdog.calendar') ? <CalendarBlank size={18} weight="bold" /> : a.severity === 'crit' ? <Siren size={18} weight="fill" /> : a.severity === 'warn' ? <WarningCircle size={18} weight="fill" /> : <Info size={18} weight="bold" />
       const heading = ok && t !== 'pusher.recovered' ? (t === 'watchdog.price_stall' ? `${subject ?? 'Price feed'} back to normal` : `Cleared: ${TYPE_HEADING[t]?.toLowerCase()}${subject ? ` (${subject})` : ''}`) : TYPE_HEADING[t]
       body = (
         <>
           <div className="msg-head">
             <b>{heading}</b>
-            {clearedTime && <span className="pill pill--prob">Cleared {klTime(clearedTime)}</span>}
+            {clearedTime ? <span className="pill pill--prob">Cleared {klTime(clearedTime)}</span> : holiday && <span className="pill pill--dtd">Market holiday</span>}
           </div>
           <p className="msg-text">{shown}</p>
         </>

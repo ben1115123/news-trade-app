@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 import type { BotAlert, BotStatusRow, StatusPayload } from '../types'
+import { fxClosed } from './marketHours'
 import { faultList } from './strategies'
 
 export const STALE_WARN_MIN = 10
@@ -108,14 +109,6 @@ export function tickHealth(p: StatusPayload, now: number): { level: 'ok' | 'warn
   if (lag > 35) return { level: 'crit', text: `No price ticks for ${Math.round(lag)} min` }
   if (lag > 20) return { level: 'warn', text: `Price ticks ${Math.round(lag)} min behind` }
   return { level: 'ok', text: `${h.ticks_last_15m ?? '—'} ticks in the last slot` }
-}
-
-/** FX closes Friday ~22:00Z and reopens Sunday ~22:00Z; keep a 1 h margin either side. */
-export function fxClosed(t: number): boolean {
-  const d = new Date(t)
-  const day = d.getUTCDay()
-  const hr = d.getUTCHours() + d.getUTCMinutes() / 60
-  return (day === 5 && hr >= 21) || day === 6 || (day === 0 && hr < 23)
 }
 
 export function healthProblems(p: StatusPayload, now: number): string[] {
