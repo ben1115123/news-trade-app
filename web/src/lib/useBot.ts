@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 import type { BotAlert, BotStatusRow, StatusPayload } from '../types'
 import { fxClosed } from './marketHours'
-import { faultList } from './strategies'
+import { strategyIssues } from './strategies'
 
 export const STALE_WARN_MIN = 10
 export const STALE_CRIT_MIN = 30
@@ -111,24 +111,28 @@ export function tickHealth(p: StatusPayload, now: number): { level: 'ok' | 'warn
   return { level: 'ok', text: `${h.ticks_last_15m ?? '—'} ticks in the last slot` }
 }
 
-export function healthProblems(p: StatusPayload, now: number): string[] {
+export const healthProblems = (p: StatusPayload, now: number): string[] => healthIssues(p, now).map((i) => i.text)
+
+/** Everything wrong in a snapshot. `strategy` marks the ones that have their own banner or card on Bot. */
+export function healthIssues(p: StatusPayload, now: number): { text: string; level: 'warn' | 'crit'; strategy: boolean }[] {
   const h = p.health ?? {}
-  const out: string[] = []
+  const out: { text: string; level: 'warn' | 'crit'; strategy: boolean }[] = []
+  const add = (text: string) => out.push({ text, level: 'warn', strategy: false })
   const t = tickHealth(p, now)
-  if (t.level !== 'ok' && t.level !== 'idle') out.push(t.text)
-  if ((h.restart_count ?? 0) > 0) out.push(`Bot restarted ${h.restart_count}×`)
-  if ((h.ig_session_errors_today ?? 0) > 0) out.push(`${h.ig_session_errors_today} IG session errors today`)
+  if (t.level !== 'ok' && t.level !== 'idle') add(t.text)
+  if ((h.restart_count ?? 0) > 0) add(`Bot restarted ${h.restart_count}×`)
+  if ((h.ig_session_errors_today ?? 0) > 0) add(`${h.ig_session_errors_today} IG session errors today`)
   // One or two recovered drops a day are normal; flag only when it keeps happening.
-  if ((h.stream_drops_today ?? 0) >= 3) out.push(`${h.stream_drops_today} stream drops today`)
-  for (const f of faultList(p)) out.push(`${f.name}: ${f.faults} execution fault${f.faults > 1 ? 's' : ''} — kill rule`)
-  if (p.calendar?.ok === false) out.push('Macro calendar needs attention')
+  if ((h.stream_drops_today ?? 0) >= 3) add(`${h.stream_drops_today} stream drops today`)
+  for (const i of strategyIssues(p)) out.push({ ...i, strategy: true })
+  if (p.calendar?.ok === false) add('Macro calendar needs attention')
   return out
 }
 
 export function stateClass(state?: string): string {
   if (!state) return 'state--idle'
   if (state === 'IN POSITION' || state === 'IN_POSITION') return 'state--pos'
-  if (state === 'ARMED' || state === 'EXITING') return 'state--armed'
+  if (state === 'ARMED' || state === 'EXITING' || state === 'RESOLVING') return 'state--armed'
   if (state === 'COLLECTING') return 'state--collect'
   if (state === 'REJECTED' || state === 'FILL_UNKNOWN' || state.includes('STUCK')) return 'state--fault'
   return 'state--idle'

@@ -12,12 +12,13 @@ import { Pause } from '@phosphor-icons/react/dist/csr/Pause'
 import { Siren } from '@phosphor-icons/react/dist/csr/Siren'
 import { WarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import type { BotAlert, StatusPayload, StrategyStatus } from '../types'
-import { faultList, strategiesOf, strategyName } from '../lib/strategies'
+import { codeText, faultList, layoutOf, strategyName, strategyTone, unreviewed } from '../lib/strategies'
 import { ago, klDateTime, klTime, num, until } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { closedNote, fxClosed } from '../lib/marketHours'
-import { ageMinutes, freshnessLevel, healthProblems, useBot } from '../lib/useBot'
-import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, alertText, cleanText, clearedAt, conditionSubject, dayStep, eventType, fnum, fstr, isCleared, isHolidayNoise, isProblem, isTest, parseDailySummary, rOf, senderHealth, sideOf, type SenderHealth } from '../lib/botEvents'
+import { ageMinutes, freshnessLevel, healthIssues, healthProblems, useBot } from '../lib/useBot'
+import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, alertText, cleanText, clearedAt, conditionSubject, dayStep, eventType, fnum, fstr, isCleared, isHolidayNoise, isProblem, isTest, parseDailySummary, rOf, senderHealth, sideOf, skipText, type SenderHealth } from '../lib/botEvents'
+import { FinishedCard, RedBanners, RunningCard } from './StrategyCards'
 import NotificationsCard from '../components/NotificationsCard'
 import { CountUp, EASE, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 
@@ -52,7 +53,8 @@ export default function BotStatus({ email }: { email: string }) {
 
 const PICK_KEY = 'pulse_strategy'
 export function Loaded({ p, status, alerts, now, demo = false }: { p: StatusPayload; status: { captured_at: string; payload: StatusPayload } | null; alerts: BotAlert[]; now: number; demo?: boolean }) {
-  const list = strategiesOf(p)
+  // Without a v3 entry this is every strategy, v2 first. With one, v3 leads and v2 is in `finished`.
+  const { v3, active: list, main, finished } = layoutOf(p)
   const [pick, setPick] = useState<string | null>(() => {
     try {
       return localStorage.getItem(PICK_KEY)
@@ -60,7 +62,7 @@ export function Loaded({ p, status, alerts, now, demo = false }: { p: StatusPayl
       return null
     }
   })
-  const cur = list.find((x) => x.id === pick) ?? list[0] ?? null
+  const cur = list.find((x) => x.id === pick) ?? main
   const choose = (id: string) => {
     tick()
     setPick(id)
@@ -73,17 +75,22 @@ export function Loaded({ p, status, alerts, now, demo = false }: { p: StatusPayl
   const many = list.length > 1
   return (
     <>
-      {faultList(p).map((f) => (
-        <FaultBanner key={f.name} name={many ? f.name : null} faults={f.faults} unresolved={f.unresolved} />
-      ))}
+      {v3 ? (
+        <RedBanners list={[...list, ...finished]} />
+      ) : (
+        faultList(p).map((f) => <FaultBanner key={f.name} name={many ? f.name : null} faults={f.faults} unresolved={f.unresolved} />)
+      )}
       {many && <StrategySwitch list={list} cur={cur!.id} onPick={choose} />}
-      {status && cur ? <DayHero s={cur} captured={status.captured_at} now={now} many={many} /> : <Waiting />}
+      {status && cur ? <DayHero s={cur} captured={status.captured_at} now={now} many={many} v3={v3} /> : <Waiting />}
       {status && <Problems p={p} now={now} />}
-      {cur && <V2Card s={cur} />}
+      {cur && (v3 ? <RunningCard s={cur} /> : <V2Card s={cur} />)}
+      {finished.map((s) => (
+        <FinishedCard key={s.id} s={s} />
+      ))}
       <Senders list={senderHealth(alerts, status, now)} now={now} />
       {!demo && <NotificationsCard />}
-      <Feed alerts={alerts} now={now} strategy={many ? cur : null} names={many ? Object.fromEntries(list.map((x) => [x.id, strategyName(x)])) : null} />
-      {status && <Details p={p} s={cur} now={now} />}
+      <Feed alerts={alerts} now={now} strategy={many && !v3 ? cur : null} names={many && !v3 ? Object.fromEntries(list.map((x) => [x.id, strategyName(x)])) : null} label={v3} />
+      {status && <Details p={p} s={cur} finished={finished} now={now} />}
     </>
   )
 }
@@ -93,14 +100,15 @@ function StrategySwitch({ list, cur, onPick }: { list: StrategyStatus[]; cur: st
     <div className="bot-switch" role="tablist" aria-label="Strategy">
       {list.map((x) => {
         const st = dayStep(x.today?.state)
-        const tone = (x.faults ?? 0) > 0 || st.end === 'fault' ? 'crit' : st.code === 'IN POSITION' || st.code === 'EXITING' ? 'pos' : st.end === 'skip' || st.index < 0 ? 'idle' : 'ok'
+        const bad = list.some((y) => y.id === 'v3') ? strategyTone(x) === 'red' : (x.faults ?? 0) > 0 || st.end === 'fault'
+        const tone = bad ? 'crit' : st.code === 'IN POSITION' || st.code === 'EXITING' ? 'pos' : st.end === 'skip' || st.index < 0 ? 'idle' : 'ok'
         return (
           <motion.button key={x.id} role="tab" aria-selected={x.id === cur} className={'bot-switch-btn' + (x.id === cur ? ' on' : '')} onClick={() => onPick(x.id)} whileTap={{ scale: 0.95 }}>
             {x.id === cur && <motion.span layoutId="strat-pill" className="bot-switch-pill" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
             <span className={'bot-switch-dot bot-switch-dot--' + tone} />
             <span className="bot-switch-txt">
               <b>{strategyName(x)}</b>
-              <em>{[x.mode && x.mode !== 'live' ? x.mode : null, x.today?.state ? sentence(x.today.state.replaceAll('_', ' ')) : null].filter(Boolean).join(' · ') || '—'}</em>
+              <em>{[x.mode && x.mode !== 'live' ? x.mode : null, x.today?.state ? codeText(x.today.state) ?? sentence(x.today.state.replaceAll('_', ' ')) : null].filter(Boolean).join(' · ') || '—'}</em>
             </span>
           </motion.button>
         )
@@ -149,16 +157,18 @@ function Waiting() {
   )
 }
 
-function DayHero({ s, captured, now, many }: { s: StrategyStatus; captured: string; now: number; many: boolean }) {
+function DayHero({ s, captured, now, many, v3 }: { s: StrategyStatus; captured: string; now: number; many: boolean; v3: boolean }) {
   const level = freshnessLevel(ageMinutes(captured, now))
   const t = s.today ?? {}
   const st = dayStep(t.state)
   const inPos = st.code === 'IN POSITION' || st.code === 'EXITING'
   // Weekends: the pusher sends no state while FX is closed.
   const closed = !t.state && fxClosed(now)
-  const label = closed ? 'Market closed' : st.end === 'skip' ? 'No trade today' : st.end === 'fault' ? st.code : st.code === 'UNKNOWN' ? '—' : sentence(st.code)
+  // From v3 on, a fault state is red only while a fault is unreviewed.
+  const red = st.end === 'fault' && (!v3 || unreviewed(s) > 0)
+  const label = closed ? 'Market closed' : v3 && !t.state ? 'No day status in this update' : st.code === 'RESOLVING' ? codeText(st.code) : v3 && st.end === 'fault' ? sentence(st.code) : st.end === 'skip' ? 'No trade today' : st.end === 'fault' ? st.code : st.code === 'UNKNOWN' ? '—' : sentence(st.code)
   return (
-    <motion.section className={'glass glass--hero bot-hero bot-hero--' + level + (st.end === 'fault' ? ' bot-hero--fault' : '')} {...fadeUp}>
+    <motion.section className={'glass glass--hero bot-hero bot-hero--' + level + (red ? ' bot-hero--fault' : '')} {...fadeUp}>
       <span className="hero-glow" aria-hidden="true" />
       <div className="row-between">
         <span className={'fresh-inline fresh--' + level}>
@@ -166,17 +176,23 @@ function DayHero({ s, captured, now, many }: { s: StrategyStatus; captured: stri
           {level === 'ok' ? 'Live' : 'Stale'} · {ago(captured, now)}
         </span>
         <span className="small muted">
-          {many ? `${s.instrument ?? strategyName(s)} · ` : ''}FX day {t.fx_day ? fmtDay(t.fx_day) : '—'}
+          {v3 ? (
+            [strategyName(s), t.fx_day ? fmtDay(t.fx_day) : null].filter(Boolean).join(' · ')
+          ) : (
+            <>
+              {many ? `${s.instrument ?? strategyName(s)} · ` : ''}FX day {t.fx_day ? fmtDay(t.fx_day) : '—'}
+            </>
+          )}
         </span>
       </div>
       {level !== 'ok' && <p className={'hero-warn hero-warn--' + level}>No update for {ago(captured, now).replace(' ago', '')}: the server may have stopped sending.</p>}
 
       <div className="bot-state-row">
         <div>
-          <div className={'bot-state' + (st.end === 'fault' ? ' bot-state--fault' : inPos ? ' bot-state--pos' : '')}>{label}</div>
+          <div className={'bot-state' + (red ? ' bot-state--fault' : inPos ? ' bot-state--pos' : '') + (label && label.length > 16 ? ' bot-state--long' : '')}>{label}</div>
           {closed && <div className="sub" style={{ margin: '2px 0 0' }}>{closedNote(now)}</div>}
           {st.end === 'skip' && <div className="sub" style={{ margin: '2px 0 0' }}>{SKIP_TEXT[st.code] ?? st.code}</div>}
-          {t.next_event?.label && st.end !== 'skip' && (
+          {t.next_event?.label && t.next_event.at && st.end !== 'skip' && (
             <div className="sub" style={{ margin: '2px 0 0' }}>
               {t.next_event.label} {klTime(t.next_event.at)} KL · {until(t.next_event.at, now)}
             </div>
@@ -189,7 +205,7 @@ function DayHero({ s, captured, now, many }: { s: StrategyStatus; captured: stri
         )}
       </div>
 
-      {!closed && <Stepper state={t.state} />}
+      {!closed && (!v3 || (st.index >= 0 && (st.end !== 'fault' || red))) && <Stepper state={t.state} />}
 
       {(t.range_high != null || t.entry != null) && (
         <div className="bot-levels">
@@ -217,7 +233,7 @@ function Level({ label, v, text }: { label: string; v?: number | null; text?: st
 
 function Stepper({ state }: { state?: string }) {
   const st = dayStep(state)
-  const names = ['Collecting', 'Armed', 'In position', 'Exiting', st.end === 'skip' ? 'Skipped' : st.end === 'fault' ? 'Fault' : 'Closed']
+  const names = ['Collecting', 'Armed', st.code === 'RESOLVING' ? 'Checking' : 'In position', 'Exiting', st.end === 'skip' ? 'Skipped' : st.end === 'fault' ? 'Fault' : 'Closed']
   return (
     <ol className="bot-steps" aria-label="Day progress">
       {DAY_STEPS.map((_, i) => {
@@ -236,7 +252,7 @@ function Stepper({ state }: { state?: string }) {
 }
 
 function Problems({ p, now }: { p: StatusPayload; now: number }) {
-  const list = healthProblems(p, now).filter((x) => !x.includes('execution fault'))
+  const list = healthIssues(p, now).filter((x) => !x.strategy).map((x) => x.text)
   if (!list.length) return null
   return (
     <motion.ul className="glass bot-problems" variants={listVariants} initial="hidden" animate="show">
@@ -332,7 +348,7 @@ function Senders({ list, now }: { list: SenderHealth[]; now: number }) {
 
 type Filter = 'all' | 'trades' | 'problems' | 'daily'
 
-function Feed({ alerts, now, strategy, names }: { alerts: BotAlert[]; now: number; strategy: StrategyStatus | null; names: Record<string, string> | null }) {
+function Feed({ alerts, now, strategy, names, label }: { alerts: BotAlert[]; now: number; strategy: StrategyStatus | null; names: Record<string, string> | null; label: boolean }) {
   const [filter, setFilter] = useState<Filter>('all')
   const shown = useMemo(
     () =>
@@ -396,7 +412,7 @@ function Feed({ alerts, now, strategy, names }: { alerts: BotAlert[]; now: numbe
             </div>
             <motion.ul className="bot-msgs" variants={listVariants} initial="hidden" animate="show">
               {g.items.map((a) => (
-                <Message key={a.id} a={a} now={now} tag={names && !fstr(a, 'strategy') ? 'System' : null} clearedTime={cleared.get(a.id) ?? null} />
+                <Message key={a.id} a={a} now={now} tag={names && !fstr(a, 'strategy') ? 'System' : null} clearedTime={cleared.get(a.id) ?? null} strategy={label ? fstr(a, 'strategy') : null} />
               ))}
             </motion.ul>
           </div>
@@ -407,7 +423,7 @@ function Feed({ alerts, now, strategy, names }: { alerts: BotAlert[]; now: numbe
 }
 
 /** One Telegram-style message. Each type gets its own layout; tap to see the exact Telegram text. */
-function Message({ a, tag, clearedTime }: { a: BotAlert; now: number; tag?: string | null; clearedTime?: string | null }) {
+function Message({ a, tag, clearedTime, strategy }: { a: BotAlert; now: number; tag?: string | null; clearedTime?: string | null; strategy?: string | null }) {
   const [open, setOpen] = useState(false)
   const t = eventType(a)
   const time = klTime(a.sent_at)
@@ -420,7 +436,8 @@ function Message({ a, tag, clearedTime }: { a: BotAlert; now: number; tag?: stri
     return (
       <motion.li variants={itemVariants} className="bot-sys">
         <Pause size={13} weight="fill" />
-        {a.title}
+        {strategy && <StrategyTag id={strategy} />}
+        {skipText(a, Boolean(strategy))}
         <span>{time}</span>
       </motion.li>
     )
@@ -599,6 +616,7 @@ function Message({ a, tag, clearedTime }: { a: BotAlert; now: number; tag?: stri
           )}
         </AnimatePresence>
         <div className="msg-foot">
+          {strategy && <StrategyTag id={strategy} />}
           {tag && <span className="msg-tag">{tag}</span>}
           {canOpen && (
             <span className="msg-more">
@@ -614,6 +632,9 @@ function Message({ a, tag, clearedTime }: { a: BotAlert; now: number; tag?: stri
   )
 }
 
+/** "v3" / "v2" on a message, from fields.strategy. */
+const StrategyTag = ({ id }: { id: string }) => <span className={'strat-tag' + (id === 'v3' ? ' strat-tag--v3' : '')}>{id}</span>
+
 function Kv({ k, v }: { k: string; v: string }) {
   return (
     <span className="msg-kv">
@@ -623,15 +644,16 @@ function Kv({ k, v }: { k: string; v: string }) {
   )
 }
 
-function Details({ p, s, now }: { p: StatusPayload; s: StrategyStatus | null; now: number }) {
-  const trades = s?.last_trades ?? []
+function Details({ p, s, finished, now }: { p: StatusPayload; s: StrategyStatus | null; finished: StrategyStatus[]; now: number }) {
   const [open, setOpen] = useState<string | null>(null)
   const h = p.health ?? {}
   const rows: { key: string; title: string; summary: string; content: React.ReactNode }[] = [
-    {
-      key: 'trades',
-      title: 'Recent trades',
-      summary: trades[0]?.r != null ? `last ${num(trades[0].r, 2, true)}R` : '—',
+    ...[s, ...finished].filter((x) => !finished.length || x?.last_trades).map((x) => {
+      const trades = x?.last_trades ?? []
+      return {
+      key: 'trades' + (x?.id ?? ''),
+      title: finished.length ? `Recent trades · ${x?.id ?? ''}` : 'Recent trades',
+      summary: trades[0]?.r != null ? `last ${num(trades[0].r, 2, true)}R` : finished.length ? '' : '—',
       content: (
         <ul className="bot-trades">
           {trades.map((r, i) => (
@@ -639,14 +661,15 @@ function Details({ p, s, now }: { p: StatusPayload; s: StrategyStatus | null; no
               <span className="small muted">{r.fx_day ? fmtDay(r.fx_day) : '—'}</span>
               <span className={'msg-side msg-side--' + (sideOfText(r.side) ?? 'x').toLowerCase()}>{sideOfText(r.side) ?? '—'}</span>
               <span className="small muted">{r.exit_reason ?? ''}</span>
-              <span className="small muted">cost {num(r.cost_ratio, 2)}</span>
+              <span className="small muted">{r.cost_ratio != null ? `cost ${num(r.cost_ratio, 2)}` : ''}</span>
               <b className={'num ' + ((r.r ?? 0) >= 0 ? 'tone-pos' : 'tone-neg')}>{num(r.r, 2, true)}R</b>
             </li>
           ))}
           {!trades.length && <li className="small muted">No trades yet.</li>}
         </ul>
       ),
-    },
+      }
+    }),
     {
       key: 'health',
       title: 'Health',

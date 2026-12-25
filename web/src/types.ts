@@ -79,6 +79,19 @@ export type StrategyStatus = {
   skips?: Record<string, number>
   today?: NonNullable<StatusPayload['today']>
   last_trades?: NonNullable<StatusPayload['last_trades']>
+  // From v3 on (trading-system chat, 2026-12-25). v2 gets status "finished" and finished_at.
+  status?: string
+  started_at?: string
+  finished_at?: string
+  /** Trade counts at which results are reviewed; `target` is the next one. */
+  checkpoints?: number[]
+  r_stop?: number
+  r_stop_hit?: boolean
+  /** Incidents in the last 30 trades; incidents_amber says when that is too many. */
+  incidents?: number
+  incidents_amber?: boolean
+  incidents_total?: number
+  other_refusals?: number
 }
 
 export type BotStatusRow = { id: number; captured_at: string; received_at: string; payload: StatusPayload }

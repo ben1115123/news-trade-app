@@ -235,7 +235,9 @@ export function dayStep(state?: string): { index: number; end: 'normal' | 'skip'
   const i = DAY_STEPS.indexOf(s as (typeof DAY_STEPS)[number])
   if (i >= 0) return { index: i, end: i === 4 ? 'normal' : null, code: s }
   if (s === 'REJECTED' || s === 'FILL UNKNOWN' || s.includes('STUCK')) return { index: 2, end: 'fault', code: s }
-  if (s.startsWith('SKIP') || s.startsWith('MISSED')) return { index: 0, end: 'skip', code: s }
+  // Normal: the bot is confirming an order with IG before it knows the position.
+  if (s === 'RESOLVING') return { index: 2, end: null, code: s }
+  if (s.startsWith('SKIP') || s.startsWith('MISSED') || s === 'IG HOLIDAY') return { index: 0, end: 'skip', code: s }
   return { index: -1, end: null, code: s || 'UNKNOWN' }
 }
 
@@ -243,6 +245,14 @@ export const SKIP_TEXT: Record<string, string> = {
   'SKIP NEWS': 'Skipped for big US news (NFP, CPI or FOMC)',
   'SKIP INCOMPLETE': 'Skipped: the Asian range had gaps',
   'MISSED STREAM GAP': 'Missed: the price stream dropped at the wrong time',
+  'IG HOLIDAY': 'IG holiday',
+}
+
+/** A skip-day line, with new codes in words. `labelled` drops the leading "v3 " when a label shows it. */
+export function skipText(a: BotAlert, labelled: boolean): string {
+  let t = a.title.replaceAll('IG_HOLIDAY', 'IG holiday')
+  if (fstr(a, 'code') === 'IG_HOLIDAY' && !t.includes('IG holiday')) t += ': IG holiday'
+  return labelled ? t.replace(/^v\d+\s+/, '') : t
 }
 
 /**
@@ -259,7 +269,7 @@ export function parseDailySummary(text: string | null | undefined) {
     clear,
     check,
     fxDay: find(/^FX day \d{4}-\d{2}-\d{2}:/),
-    v2: find(/^v2 trades \d+\/\d+/),
+    v2: find(/^v3 trades \d+/) ?? find(/^v2 trades \d+\/\d+/),
     faults: find(/^execution faults \d+/),
     trades: find(/^Trades: /),
   }

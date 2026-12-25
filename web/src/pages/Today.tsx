@@ -10,7 +10,7 @@ import { ago, klTime, num } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { useSession } from '../lib/useSession'
 import { fxClosed } from '../lib/marketHours'
-import { ageMinutes, freshnessLevel, healthProblems, stateClass, useBot } from '../lib/useBot'
+import { ageMinutes, freshnessLevel, healthIssues, stateClass, useBot } from '../lib/useBot'
 import { alertText, clearedAt, needsAttention } from '../lib/botEvents'
 import { klDay, logoOf, Score, Section, useSnapshot } from './Nba'
 import { kicker as cyberKicker, parseKev } from './Cyber'
@@ -19,7 +19,7 @@ import StoryList, { StorySkeleton } from '../components/StoryList'
 import { LogoTile } from '../components/Logo'
 import { companyFor } from '../lib/companies'
 import { openGame } from '../lib/route'
-import { strategiesOf, strategyName } from '../lib/strategies'
+import { codeText, fin, layoutOf, plural, stopLabel, strategyName, unreviewed } from '../lib/strategies'
 import { EASE, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 
 const go = (tab: string) => () => {
@@ -82,7 +82,7 @@ export default function TodayPage() {
   if (bot.allowed && st) {
     const lvl = freshnessLevel(ageMinutes(st.captured_at, now))
     if (lvl !== 'ok') attention.push({ key: 'stale', level: lvl, text: `Bot status is stale`, sub: `Last heard ${ago(st.captured_at, now)} — the server may have stopped sending` })
-    for (const p of healthProblems(st.payload ?? {}, now)) attention.push({ key: 'h:' + p, level: p.includes('fault') ? 'crit' : 'warn', text: p })
+    for (const i of healthIssues(st.payload ?? {}, now)) attention.push({ key: 'h:' + i.text, level: i.level, text: i.text })
   }
   bot.alerts
     .filter((a: BotAlert) => needsAttention(a, cleared) && Date.parse(a.sent_at) > now - 24 * 3600_000)
@@ -112,7 +112,7 @@ export default function TodayPage() {
               Nothing needs you right now
             </div>
           ) : (
-            <motion.ul className="glass glass--danger home-attn" variants={listVariants} initial="hidden" animate="show">
+            <motion.ul className={'glass home-attn ' + (layoutOf(bot.status?.payload).v3 && !attention.some((x) => x.level === 'crit') ? 'glass--amber' : 'glass--danger')} variants={listVariants} initial="hidden" animate="show">
               {attention.map((a) => (
                 <motion.li key={a.key} variants={itemVariants}>
                   <motion.button className="home-attn-row" onClick={go('bot')} {...press}>
@@ -174,13 +174,49 @@ function BotCard({ session, bot, now }: { session: boolean; bot: ReturnType<type
     )
   const p = st.payload ?? {}
   const lvl = freshnessLevel(ageMinutes(st.captured_at, now))
-  const list = strategiesOf(p)
+  const { v3, active: list, main, finished } = layoutOf(p)
   const fresh = head(
     <span className={'fresh-inline fresh--' + lvl}>
       <span className="fresh-dot" />
       {lvl === 'ok' ? 'Live' : 'Stale'} · {ago(st.captured_at, now)}
     </span>,
   )
+  if (v3 && main) {
+    const trades = fin(main.trades)
+    const target = fin(main.target)
+    const cum = fin(main.cum_r)
+    const cost = fin(main.median_cost_ratio)
+    const state = main.today?.state
+    const faults = fin(main.faults) ?? unreviewed(main)
+    return (
+      <motion.button className={'glass home-card home-bot home-bot--' + lvl} onClick={go('bot')} {...fadeUp} {...press}>
+        {fresh}
+        <div className="home-bot-row">
+          <div>
+            <div className="small muted">{strategyName(main)} · today</div>
+            <div className={'home-bot-state home-bot-state--v3 ' + (unreviewed(main) > 0 || stateClass(state) !== 'state--fault' ? stateClass(state) : 'state--idle')}>
+              {state ? codeText(state) ?? state.charAt(0) + state.slice(1).toLowerCase().replaceAll('_', ' ') : fxClosed(now) ? 'Market closed' : 'No day status'}
+            </div>
+          </div>
+          {cum != null && <div className={'home-bot-r num ' + (cum > 0 ? 'tone-pos' : cum < 0 ? 'tone-neg' : '')}>{num(cum, 2, true)}R</div>}
+        </div>
+        <div className="home-bot-meta">
+          {trades != null && <span>{target != null ? `${trades}/${target}` : trades} trades</span>}
+          {main.r_stop_hit === true && <span className="chip-red">{stopLabel(main)} hit</span>}
+          {(faults > 0 || fin(main.faults) != null) && <span className={unreviewed(main) > 0 ? 'chip-red' : ''}>{unreviewed(main) >= faults && faults > 0 ? plural(faults, 'unreviewed fault') : `${plural(faults, 'fault')}${unreviewed(main) > 0 ? `, ${unreviewed(main)} unreviewed` : ''}`}</span>}
+          {main.incidents_amber === true && <span className="chip-amber">{fin(main.incidents) != null ? plural(main.incidents!, 'incident') : 'Incidents'}</span>}
+          {cost != null && <span>cost {num(cost, 2)}</span>}
+          {main.today?.open_r != null && <span>open {num(main.today.open_r, 2, true)}R</span>}
+        </div>
+        {finished.map((s) => (
+          <div key={s.id} className="home-finished">
+            <span>{strategyName(s)} · Finished</span>
+            <span>{[fin(s.trades) != null ? plural(s.trades!, 'trade') : null, fin(s.cum_r) != null ? `${num(s.cum_r, 2, true)}R` : null].filter(Boolean).join(' · ')}</span>
+          </div>
+        ))}
+      </motion.button>
+    )
+  }
   if (list.length > 1)
     return (
       <motion.button className={'glass home-card home-bot home-bot--' + lvl} onClick={go('bot')} {...fadeUp} {...press}>
@@ -200,7 +236,7 @@ function BotCard({ session, bot, now }: { session: boolean; bot: ReturnType<type
         {list.length > 4 && <div className="small muted">+{list.length - 4} more</div>}
       </motion.button>
     )
-  const v = list[0] ?? { id: 'v2' }
+  const v = main ?? { id: 'v2' }
   const r = v.cum_r ?? 0
   return (
     <motion.button className={'glass home-card home-bot home-bot--' + lvl} onClick={go('bot')} {...fadeUp} {...press}>

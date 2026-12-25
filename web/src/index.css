@@ -999,3 +999,32 @@ button.up-card { text-align: left; color: inherit; font: inherit; }
 @media (prefers-reduced-motion: reduce) { .switch span { transition: none; } }
 .msg--test .msg-ic { color: var(--muted); border-style: dashed; }
 .msg--test .msg-bubble { border-style: dashed; background: rgba(255, 255, 255, 0.04); }
+
+/* ─────────── v3 (25 Dec 2026): running + finished strategies ─────────── */
+.bot-state--long { font-size: 24px; line-height: 1.15; }
+.strat-note { text-transform: capitalize; }
+.strat-checks { display: flex; align-items: center; gap: 6px; margin: -2px 0 6px; }
+.strat-checks > .small { margin-right: 4px; }
+.strat-check { min-width: 34px; padding: 3px 8px; border-radius: 99px; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid rgba(255, 255, 255, 0.16); }
+.strat-check.next { color: var(--accent); border-color: rgba(103, 232, 249, 0.55); }
+.strat-check.done { color: #07202A; background: var(--accent); border-color: transparent; }
+.strat-rows .info-row { padding: 9px 0; }
+.strat-rows .info-row:first-child { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.info-row--red span, .info-row--red b { color: #FB7185; }
+.info-row--amber span, .info-row--amber b { color: var(--warn); }
+.strat-skips { margin-top: 10px; }
+.strat-done { display: inline-flex; align-items: center; gap: 5px; }
+.strat-finished { background: rgba(255, 255, 255, 0.045); }
+.strat-finished .bot-v2-top { margin-bottom: 10px; }
+.strat-finished .bot-big { font-size: 30px; }
+.strat-finished .bot-big .muted { font-size: 19px; }
+.strat-tag { flex: none; font-size: 11px; font-weight: 800; line-height: 1; padding: 4px 7px; border-radius: 7px; color: #CBD5E1; background: rgba(148, 163, 184, 0.2); }
+.bot-sys .strat-tag { color: #CBD5E1; font-weight: 800; }
+.strat-tag.strat-tag--v3 { color: var(--accent); background: rgba(103, 232, 249, 0.16); }
+.msg-foot .strat-tag { margin-right: auto; }
+.msg-foot .strat-tag + .msg-more { margin-right: 0; }
+.home-bot-state--v3 { text-transform: none; line-height: 1.15; }
+.home-bot-meta .chip-red { color: #FFE4E6; background: rgba(244, 63, 94, 0.22); border-color: rgba(244, 63, 94, 0.5); }
+.home-bot-meta .chip-amber { color: var(--warn); background: rgba(253, 230, 138, 0.12); border-color: rgba(253, 230, 138, 0.4); }
+.home-finished { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 11px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.glass--amber { border-color: rgba(253, 230, 138, 0.35); }
