@@ -3,10 +3,25 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  build: {
+    rolldownOptions: {
+      output: {
+        // Libraries change rarely: in their own files, an app update doesn't make the phone fetch them again.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'motion', test: /node_modules[\\/](motion|motion-dom|motion-utils|framer-motion)[\\/]/ },
+            { name: 'supabase', test: /node_modules[\\/](@supabase|iceberg-js)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      includeManifestIcons: false, // the phone reads these from the manifest when installing
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Pulse — bot, cyber, NBA',
@@ -28,7 +43,6 @@ export default defineConfig({
         // Phone notifications (bot-push function): push + notificationclick handlers.
         importScripts: ['push-sw.js'],
         // Never cache API calls: bot status must always be live or clearly stale.
-        // Only the web font is cached, so the app keeps its look offline.
         runtimeCaching: [
           {
             // Brand and team logos, player headshots: ESPN's logo CDN and the favicon service. Cache for a month.
@@ -43,12 +57,15 @@ export default defineConfig({
             options: { cacheName: 'nba-data', networkTimeoutSeconds: 6, expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 7 }, cacheableResponse: { statuses: [200] } },
           },
           {
-            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 } },
+            // Bundled company logos: kept as they are first shown, instead of all 78 at install.
+            urlPattern: /\/brand\/.*\.(svg|png)$/i,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'brand', expiration: { maxEntries: 120 }, cacheableResponse: { statuses: [200] } },
           },
         ],
-        globPatterns: ['**/*.{js,css,html,png,svg,ico}'],
+        // The app itself plus its fonts (latin), so it opens with the right look offline.
+        globPatterns: ['*.{html,js}', 'assets/*.{js,css}', 'assets/*-latin-*.woff2', 'icon-192.png'],
+        globIgnores: ['**/*-latin-ext-*'],
       },
     }),
   ],

@@ -28,6 +28,7 @@ export default function BotStatus({ email }: { email: string }) {
   const now = useNow(15_000)
   const { allowed, status, alerts, loaded, error } = useBot(true, 120)
 
+  if (error && !status) return <div className="banner banner--crit">Couldn't load bot status: {error}. Trying again…</div>
   if (allowed === null || (allowed && !loaded))
     return (
       <>
@@ -45,10 +46,13 @@ export default function BotStatus({ email }: { email: string }) {
         </p>
       </div>
     )
-  if (error) return <div className="banner banner--crit">Couldn't load bot status: {error}</div>
-
   const p: StatusPayload = status?.payload ?? {}
-  return <Loaded p={p} status={status} alerts={alerts} now={now} />
+  return (
+    <>
+      {error && <div className="banner banner--warn" role="status">Couldn't refresh just now. Showing the last update.</div>}
+      <Loaded p={p} status={status} alerts={alerts} now={now} />
+    </>
+  )
 }
 
 const PICK_KEY = 'pulse_strategy'
@@ -348,9 +352,12 @@ function Senders({ list, now }: { list: SenderHealth[]; now: number }) {
 
 type Filter = 'all' | 'trades' | 'problems' | 'daily'
 
+/** Messages drawn at once; the rest are one tap away. Keeps the page light on the phone. */
+const FEED_PAGE = 30
 function Feed({ alerts, now, strategy, names, label }: { alerts: BotAlert[]; now: number; strategy: StrategyStatus | null; names: Record<string, string> | null; label: boolean }) {
   const [filter, setFilter] = useState<Filter>('all')
-  const shown = useMemo(
+  const [limit, setLimit] = useState(FEED_PAGE)
+  const matching = useMemo(
     () =>
       alerts.filter((a) => {
         // With several strategies, show the picked one's messages plus system-wide ones (no strategy tag).
@@ -364,6 +371,7 @@ function Feed({ alerts, now, strategy, names, label }: { alerts: BotAlert[]; now
       }),
     [alerts, filter, strategy],
   )
+  const shown = useMemo(() => matching.slice(0, limit), [matching, limit])
   const cleared = useMemo(() => clearedAt(alerts), [alerts])
   const groups = useMemo(() => {
     const out: { day: string; items: BotAlert[] }[] = []
@@ -389,7 +397,7 @@ function Feed({ alerts, now, strategy, names, label }: { alerts: BotAlert[]; now
             ['daily', 'Daily'],
           ] as [Filter, string][]
         ).map(([k, l]) => (
-          <motion.button key={k} className={'chip' + (filter === k ? ' chip--on' : '')} onClick={() => (tick(), setFilter(k))} whileTap={{ scale: 0.94 }}>
+          <motion.button key={k} className={'chip' + (filter === k ? ' chip--on' : '')} onClick={() => (tick(), setFilter(k), setLimit(FEED_PAGE))} whileTap={{ scale: 0.94 }}>
             {filter === k && <motion.span layoutId="bot-chip" className="chip-pill" transition={{ type: 'spring', stiffness: 520, damping: 38 }} />}
             {l}
           </motion.button>
@@ -417,6 +425,11 @@ function Feed({ alerts, now, strategy, names, label }: { alerts: BotAlert[]; now
             </motion.ul>
           </div>
         ))
+      )}
+      {matching.length > shown.length && (
+        <button className="btn btn--ghost btn--wide" onClick={() => setLimit((n) => n + FEED_PAGE)}>
+          Show older messages
+        </button>
       )}
     </section>
   )

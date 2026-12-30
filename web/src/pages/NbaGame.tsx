@@ -4,7 +4,7 @@ import { CaretLeft } from '@phosphor-icons/react/dist/csr/CaretLeft'
 import { useNba, type GameDetail } from '../lib/nbaApi'
 import { goBack, openTeam } from '../lib/route'
 import { klTime } from '../lib/time'
-import { Headshot, Leaders, QuarterTable, Score, logoOf } from './Nba'
+import { Headshot, Leaders, QuarterTable, Score, logoOf } from '../components/nbaShared'
 import { CountUp, EASE, Skeleton, fadeUp, press, tick } from '../components/motion'
 import type { NbaSide } from '../types'
 
@@ -62,7 +62,7 @@ export function BackBar({ title, right }: { title?: string; right?: React.ReactN
 function TeamButton({ s, done }: { s: NbaSide; done: boolean }) {
   return (
     <motion.button className={'hero-team hero-team--btn' + (done && !s.winner ? ' hero-team--lost' : '')} onClick={() => openTeam(s.abbr)} {...press}>
-      <img className="team-logo" src={logoOf(s)} alt="" width={62} height={62} />
+      <img className="team-logo" src={logoOf(s, 256)} alt="" width={62} height={62} />
       <div className="hero-abbr">{s.abbr}</div>
       <div className="small muted">{s.record ?? s.name}</div>
     </motion.button>

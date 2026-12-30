@@ -12,9 +12,10 @@ import { useSession } from '../lib/useSession'
 import { fxClosed } from '../lib/marketHours'
 import { ageMinutes, freshnessLevel, healthIssues, stateClass, useBot } from '../lib/useBot'
 import { alertText, clearedAt, needsAttention } from '../lib/botEvents'
-import { klDay, logoOf, Score, Section, useSnapshot } from './Nba'
-import { kicker as cyberKicker, parseKev } from './Cyber'
-import { nbaKicker } from '../components/NewsList'
+import { klDay, logoOf, Score, Section, useSnapshot } from '../components/nbaShared'
+import { kicker as cyberKicker, parseKev } from '../lib/cyber'
+import { nbaKicker } from '../lib/nbaKicker'
+import { recall, remember } from '../lib/cache'
 import StoryList, { StorySkeleton } from '../components/StoryList'
 import { LogoTile } from '../components/Logo'
 import { companyFor } from '../lib/companies'
@@ -27,7 +28,7 @@ const go = (tab: string) => () => {
   window.location.hash = '/' + tab
   window.scrollTo({ top: 0 })
 }
-const NEWS_COLS = 'id,category,source,title,url,summary,image_url,tags,published_at,also_sources'
+const NEWS_COLS = 'id,category,source,title,url,summary,tags,published_at,also_sources'
 const KL = 'Asia/Kuala_Lumpur'
 
 type Attention = { key: string; level: 'warn' | 'crit'; text: string; sub?: string }
@@ -40,9 +41,9 @@ export default function TodayPage() {
   const now = useNow(30_000)
   const session = useSession()
   const bot = useBot(Boolean(session), 30)
-  const [cyber, setCyber] = useState<NewsItem[] | null>(null)
-  const [kev, setKev] = useState<NewsItem | null>(null)
-  const [nbaNews, setNbaNews] = useState<NewsItem[] | null>(null)
+  const [cyber, setCyber] = useState<NewsItem[] | null>(() => recall('home:cyber') ?? null)
+  const [kev, setKev] = useState<NewsItem | null>(() => recall('home:kev') ?? null)
+  const [nbaNews, setNbaNews] = useState<NewsItem[] | null>(() => recall('home:nba') ?? null)
   const scores = useSnapshot<Scoreboard>('scoreboard')
 
   useEffect(() => {
@@ -55,7 +56,7 @@ export default function TodayPage() {
       .gte('published_at', since)
       .order('published_at', { ascending: false })
       .limit(40)
-      .then(({ data }) => setCyber((data as NewsItem[]) ?? []))
+      .then(({ data }) => (data ? setCyber(remember('home:cyber', data as NewsItem[])) : setCyber((c) => c ?? [])))
     supabase
       .from('news_feed')
       .select(NEWS_COLS)
@@ -64,7 +65,7 @@ export default function TodayPage() {
       .gte('published_at', since)
       .order('published_at', { ascending: false })
       .limit(1)
-      .then(({ data }) => setKev(((data as NewsItem[]) ?? [])[0] ?? null))
+      .then(({ data }) => data && setKev(remember('home:kev', (data as NewsItem[])[0] ?? null)))
     supabase
       .from('news_feed')
       .select(NEWS_COLS)
@@ -72,13 +73,15 @@ export default function TodayPage() {
       .overlaps('tags', ['trade', 'injury', 'milestone', 'signing', 'streak'])
       .order('published_at', { ascending: false })
       .limit(4)
-      .then(({ data }) => setNbaNews((data as NewsItem[]) ?? []))
+      .then(({ data }) => (data ? setNbaNews(remember('home:nba', data as NewsItem[])) : setNbaNews((c) => c ?? [])))
   }, [])
 
   // Only the bot can "need" Ben; news has its own cards. Red alerts only, and not once cleared.
   const attention: Attention[] = []
   const cleared = clearedAt(bot.alerts)
   const st = bot.status
+  // A failed check must never read as "all quiet".
+  if (session && bot.error) attention.push({ key: 'offline', level: 'warn', text: 'Couldn’t reach the bot data', sub: st ? 'Showing the last update. Trying again…' : 'Trying again…' })
   if (bot.allowed && st) {
     const lvl = freshnessLevel(ageMinutes(st.captured_at, now))
     if (lvl !== 'ok') attention.push({ key: 'stale', level: lvl, text: `Bot status is stale`, sub: `Last heard ${ago(st.captured_at, now)} — the server may have stopped sending` })
@@ -104,7 +107,7 @@ export default function TodayPage() {
         </motion.button>
       </motion.header>
 
-      {session && bot.loaded && (
+      {session && bot.loaded && (st || bot.error) && (
         <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}>
           {attention.length === 0 ? (
             <div className="home-quiet">
@@ -168,7 +171,7 @@ function BotCard({ session, bot, now }: { session: boolean; bot: ReturnType<type
     return (
       <motion.button className="glass home-card home-bot" onClick={go('bot')} {...fadeUp} {...press}>
         {head(<span className="home-wait"><span className="home-wait-dot" />Waiting</span>)}
-        <div className="home-bot-main">{bot.loaded ? 'No status from the server yet' : 'Loading…'}</div>
+        <div className="home-bot-main">{bot.error ? 'Couldn’t load the bot status' : bot.loaded ? 'No status from the server yet' : 'Loading…'}</div>
         <div className="small muted">Shows here as soon as the server starts sending. Telegram alerts carry on as normal.</div>
       </motion.button>
     )

@@ -35,7 +35,16 @@ export const SOURCE_DOMAINS: Record<string, string> = {
 export const vendorLogo = (tag: string): LogoSrc => (VENDOR_DOMAINS[tag] ? brandLogo(VENDOR_DOMAINS[tag]) : null)
 export const sourceLogo = (source: string): LogoSrc => (SOURCE_DOMAINS[source] ? brandLogo(SOURCE_DOMAINS[source]) : null)
 
+/**
+ * ESPN serves its logos at 500 px (45-65 KB each). Its own resizer returns the same picture at the size
+ * we draw it (about 5 KB). `px` is device pixels: 96 suits every small logo, 256 the large ones.
+ */
+export function sizedLogo(url: string | null | undefined, px = 96): string | null {
+  if (!url) return null
+  const m = url.match(/^https:\/\/a\.espncdn\.com(\/i\/teamlogos\/[\w./-]+\.png)$/)
+  return m ? `https://a.espncdn.com/combiner/i?img=${m[1]}&w=${px}&h=${px}` : url
+}
 /** ESPN's official team logo for a team abbreviation (used where the snapshot has no URL). */
-export const teamLogo = (abbr: string) => `https://a.espncdn.com/i/teamlogos/nba/500/${abbr.toLowerCase()}.png`
+export const teamLogo = (abbr: string, px?: number) => sizedLogo(`https://a.espncdn.com/i/teamlogos/nba/500/${abbr.toLowerCase()}.png`, px)!
 /** The NBA league logo, from ESPN's logo CDN. */
-export const NBA_LOGO = 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png'
+export const NBA_LOGO = sizedLogo('https://a.espncdn.com/i/teamlogos/leagues/500/nba.png')!

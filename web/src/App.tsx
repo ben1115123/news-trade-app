@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Basketball } from '@phosphor-icons/react/dist/csr/Basketball'
 import { House } from '@phosphor-icons/react/dist/csr/House'
@@ -7,15 +7,19 @@ import { ShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck'
 import type { Icon } from '@phosphor-icons/react'
 import { NBA_LOGO } from './lib/logos'
 import CyberMark from './components/CyberMark'
-import LogoCheck from './pages/LogoCheck'
 import Opening from './components/Opening'
 import { shouldPlayOpening, type OpeningStyle } from './lib/opening'
-import OpeningPicker from './pages/OpeningPicker'
-import BotPage from './pages/Bot'
-import CyberPage from './pages/Cyber'
-import NbaPage from './pages/Nba'
 import TodayPage from './pages/Today'
-import { EASE, tick } from './components/motion'
+import ErrorBoundary from './components/ErrorBoundary'
+import { EASE, Skeleton, tick } from './components/motion'
+
+// Home ships with the app; the other tabs load on their own, then are fetched ahead while idle.
+const pages = { bot: () => import('./pages/Bot'), cyber: () => import('./pages/Cyber'), nba: () => import('./pages/Nba') }
+const BotPage = lazy(pages.bot)
+const CyberPage = lazy(pages.cyber)
+const NbaPage = lazy(pages.nba)
+const LogoCheck = lazy(() => import('./pages/LogoCheck'))
+const OpeningPicker = lazy(() => import('./pages/OpeningPicker'))
 
 type Tab = 'today' | 'bot' | 'cyber' | 'nba'
 
@@ -35,6 +39,10 @@ function readTab(): Tab {
   return h === 'cyber' ? h : 'today'
 }
 
+// Opened straight on another tab (a notification does this): start fetching it before the first render.
+const first = readTab()
+if (first !== 'today') pages[first]().catch(() => undefined)
+
 export default function App() {
   const [tab, setTab] = useState<Tab>(readTab)
   // The opening is an overlay: the app renders and loads underneath it (components/Opening.tsx).
@@ -49,6 +57,14 @@ export default function App() {
     const onHash = () => setTab(readTab())
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  // Fetch the other tabs once the first page has settled, so the first tap on each is instant.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      for (const load of [...Object.values(pages), () => import('./pages/NbaGame'), () => import('./pages/NbaTeam')]) load().catch(() => undefined)
+    }, 2500)
+    return () => clearTimeout(id)
   }, [])
 
   const go = (t: Tab) => {
@@ -76,10 +92,14 @@ export default function App() {
             exit={{ opacity: 0, y: -6, filter: 'blur(4px)' }}
             transition={{ duration: 0.26, ease: EASE }}
           >
-            {tab === 'today' && (window.location.hash === '#/openings' ? <OpeningPicker /> : <TodayPage />)}
-            {tab === 'bot' && <BotPage />}
-            {tab === 'cyber' && <CyberPage />}
-            {tab === 'nba' && (window.location.hash === '#/logos' ? <LogoCheck /> : <NbaPage />)}
+            <ErrorBoundary>
+              <Suspense fallback={<Skeleton h={260} r={24} style={{ marginTop: 8 }} />}>
+                {tab === 'today' && (window.location.hash === '#/openings' ? <OpeningPicker /> : <TodayPage />)}
+                {tab === 'bot' && <BotPage />}
+                {tab === 'cyber' && <CyberPage />}
+                {tab === 'nba' && (window.location.hash === '#/logos' ? <LogoCheck /> : <NbaPage />)}
+              </Suspense>
+            </ErrorBoundary>
           </motion.div>
         </AnimatePresence>
       </main>

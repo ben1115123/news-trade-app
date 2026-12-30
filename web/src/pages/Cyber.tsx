@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LogoTile } from '../components/Logo'
 import { companyFor } from '../lib/companies'
 import { motion } from 'motion/react'
@@ -7,13 +7,15 @@ import GlassIcon from '../components/GlassIcon'
 import FeedHealthBanner from '../components/FeedHealthBanner'
 import CyberMark from '../components/CyberMark'
 import StoryList, { StorySkeleton } from '../components/StoryList'
+import { recall, remember } from '../lib/cache'
+import { kicker, parseKev, type Kev } from '../lib/cyber'
 import { supabase } from '../supabase'
 import type { NewsItem } from '../types'
 import { ago } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { useSession } from '../lib/useSession'
 
-const COLS = 'id,category,source,title,url,summary,image_url,tags,published_at,also_sources'
+const COLS = 'id,category,source,title,url,summary,tags,published_at,also_sources'
 const PAGE = 30
 const DAY = 86_400_000
 
@@ -36,28 +38,6 @@ const VENDORS = [
   { tag: 'paloalto', name: 'Palo Alto', mark: 'PA' },
   { tag: 'proofpoint', name: 'Proofpoint', mark: 'PP' },
 ]
-const LABEL: Record<string, string> = {
-  'zero-day': 'Zero-day', exploited: 'Exploited', kev: 'KEV', ransomware: 'Ransomware', breach: 'Breach', apt: 'APT',
-  malware: 'Malware', phishing: 'Phishing', legal: 'Law', ai: 'AI', patch: 'Patch', vuln: 'Vuln', advisory: 'Advisory', critical: 'Critical',
-}
-const DANGER = new Set(['zero-day', 'exploited', 'kev', 'critical'])
-
-export function kicker(tags: string[]): { text: string; danger: boolean } | null {
-  const order = ['zero-day', 'exploited', 'kev', 'ransomware', 'breach', 'apt', 'malware', 'phishing', 'legal', 'ai', 'patch', 'vuln']
-  const picked = order.filter((t) => tags.includes(t)).slice(0, 2)
-  if (!picked.length) return null
-  return { text: picked.map((t) => LABEL[t]).join(' · '), danger: picked.some((t) => DANGER.has(t)) }
-}
-
-type Kev = { item: NewsItem; cve: string; product: string; name: string; due: Date | null; outlets: number }
-
-export function parseKev(item: NewsItem): Omit<Kev, 'outlets'> {
-  const [cve, rest = ''] = item.title.split(/:\s(.+)/)
-  const [product, name] = rest.includes(' — ') ? rest.split(' — ') : ['', rest]
-  const m = (item.summary ?? '').match(/(?:Patch by|Action due)\s(\d{4}-\d{2}-\d{2})/)
-  return { item, cve, product, name: name || rest, due: m ? new Date(m[1] + 'T23:59:00Z') : null }
-}
-
 const READ_KEY = 'read:cyber'
 function loadRead(): Set<number> {
   try {
@@ -76,7 +56,7 @@ export default function CyberPage() {
   const [kevLoaded, setKevLoaded] = useState(false)
   const [vendorKev, setVendorKev] = useState<Record<string, number>>({})
   const [filter, setFilter] = useState('all')
-  const [items, setItems] = useState<NewsItem[]>([])
+  const [items, setItems] = useState<NewsItem[]>(() => recall('list:cyber:all') ?? [])
   const [more, setMore] = useState(true)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -143,8 +123,10 @@ export default function CyberPage() {
       .then(({ data }) => setSaved(new Set((data ?? []).map((r) => r.item_id as number))))
   }, [session])
 
+  const latest = useRef(0)
   const load = useCallback(
     async (offset: number) => {
+      const run = ++latest.current // a newer request (another filter) wins, whichever answers first
       setLoading(true)
       setError(null)
       let q = supabase.from('news_feed').select(COLS).eq('category', 'cyber').order('published_at', { ascending: false }).range(offset, offset + PAGE - 1)
@@ -159,9 +141,12 @@ export default function CyberPage() {
         q = q.in('id', ids)
       } else if (filter !== 'all') q = q.contains('tags', [filter])
       const { data, error } = await q
+      if (run !== latest.current) return
       if (error) setError(error.message)
       else {
-        setItems((prev) => (offset === 0 ? (data as NewsItem[]) : [...prev, ...(data as NewsItem[])]))
+        const got = data as NewsItem[]
+        if (offset === 0) remember(`list:cyber:${filter}`, got)
+        setItems((prev) => (offset === 0 ? got : [...prev, ...got.filter((g) => !prev.some((p) => p.id === g.id))]))
         setMore((data?.length ?? 0) === PAGE)
       }
       setLoading(false)
@@ -187,17 +172,17 @@ export default function CyberPage() {
 
   const toggleSave = async (id: number) => {
     if (!session) return
-    if (saved.has(id)) {
+    const on = !saved.has(id)
+    const put = (add: boolean) =>
       setSaved((s) => {
         const n = new Set(s)
-        n.delete(id)
+        if (add) n.add(id)
+        else n.delete(id)
         return n
       })
-      await supabase.from('news_saved').delete().eq('item_id', id)
-    } else {
-      setSaved((s) => new Set(s).add(id))
-      await supabase.from('news_saved').insert({ item_id: id })
-    }
+    put(on)
+    const { error } = on ? await supabase.from('news_saved').insert({ item_id: id }) : await supabase.from('news_saved').delete().eq('item_id', id)
+    if (error) put(!on) // didn't reach the server: put the star back
   }
 
   const chips = useMemo(

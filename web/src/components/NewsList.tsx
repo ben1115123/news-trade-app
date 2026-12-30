@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import type { NewsItem } from '../types'
 import { useNow } from '../lib/useNow'
 import { useSession } from '../lib/useSession'
 import { motion } from 'motion/react'
-import StoryList, { StorySkeleton, type Kicker } from './StoryList'
+import StoryList, { StorySkeleton } from './StoryList'
 import { tick } from './motion'
+import { recall, remember } from '../lib/cache'
+import { nbaKicker } from '../lib/nbaKicker'
 
 type Props = {
   category: 'cyber' | 'nba'
@@ -14,15 +16,6 @@ type Props = {
 
 const PAGE = 40
 
-const NBA_LABEL: Record<string, string> = {
-  trade: 'Trade', injury: 'Injury', milestone: 'Career high', result: 'Result', streak: 'Streak',
-  signing: 'Signing', rumor: 'Rumor', league: 'League',
-}
-const NBA_ORDER = ['trade', 'injury', 'milestone', 'signing', 'streak', 'rumor', 'result', 'league']
-export function nbaKicker(tags: string[]): Kicker {
-  const picked = NBA_ORDER.filter((t) => tags.includes(t)).slice(0, 2)
-  return picked.length ? { text: picked.map((t) => NBA_LABEL[t]).join(' · '), danger: false } : null
-}
 const READ_KEY = (c: string) => `read:${c}`
 
 function loadRead(c: string): Set<number> {
@@ -37,20 +30,22 @@ export default function NewsList({ category, filters }: Props) {
   const session = useSession()
   const now = useNow(60_000)
   const [filter, setFilter] = useState('all')
-  const [items, setItems] = useState<NewsItem[]>([])
+  const [items, setItems] = useState<NewsItem[]>(() => recall(`list:${category}:all`) ?? [])
   const [saved, setSaved] = useState<Set<number>>(new Set())
   const [read, setRead] = useState<Set<number>>(() => loadRead(category))
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [more, setMore] = useState(true)
 
+  const latest = useRef(0)
   const load = useCallback(
     async (offset: number) => {
+      const run = ++latest.current // a newer request (another filter) wins, whichever answers first
       setLoading(true)
       setError(null)
       let q = supabase
         .from('news_feed')
-        .select('id,category,source,title,url,summary,image_url,tags,published_at,also_sources,also_urls')
+        .select('id,category,source,title,url,summary,tags,published_at,also_sources')
         .eq('category', category)
         .order('published_at', { ascending: false })
         .range(offset, offset + PAGE - 1)
@@ -67,9 +62,12 @@ export default function NewsList({ category, filters }: Props) {
         q = q.contains('tags', [filter])
       }
       const { data, error } = await q
+      if (run !== latest.current) return
       if (error) setError(error.message)
       else {
-        setItems((prev) => (offset === 0 ? data : [...prev, ...data]) as NewsItem[])
+        const got = data as NewsItem[]
+        if (offset === 0) remember(`list:${category}:${filter}`, got)
+        setItems((prev) => (offset === 0 ? got : [...prev, ...got.filter((g) => !prev.some((p) => p.id === g.id))]))
         setMore((data?.length ?? 0) === PAGE)
       }
       setLoading(false)
@@ -108,17 +106,17 @@ export default function NewsList({ category, filters }: Props) {
 
   const toggleSave = async (id: number) => {
     if (!session) return
-    if (saved.has(id)) {
+    const on = !saved.has(id)
+    const put = (add: boolean) =>
       setSaved((s) => {
         const n = new Set(s)
-        n.delete(id)
+        if (add) n.add(id)
+        else n.delete(id)
         return n
       })
-      await supabase.from('news_saved').delete().eq('item_id', id)
-    } else {
-      setSaved((s) => new Set(s).add(id))
-      await supabase.from('news_saved').insert({ item_id: id })
-    }
+    put(on)
+    const { error } = on ? await supabase.from('news_saved').insert({ item_id: id }) : await supabase.from('news_saved').delete().eq('item_id', id)
+    if (error) put(!on) // didn't reach the server: put the star back
   }
 
   const chips = useMemo(

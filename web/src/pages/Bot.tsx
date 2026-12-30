@@ -2,9 +2,10 @@ import { Pulse } from '@phosphor-icons/react/dist/csr/Pulse'
 import Login from '../components/Login'
 import { supabase } from '../supabase'
 import { useSession } from '../lib/useSession'
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import BotStatus from './BotStatus'
-import BotDemo from './BotDemo'
+
+const BotDemo = lazy(() => import('./BotDemo'))
 
 const isDemo = () => window.location.hash.startsWith('#/bot/demo')
 
@@ -16,7 +17,7 @@ export default function BotPage() {
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
-  if (demo) return <BotDemo />
+  if (demo) return <Suspense fallback={null}><BotDemo /></Suspense>
   if (session === undefined) return <p className="empty">Loading…</p>
   return (
     <>

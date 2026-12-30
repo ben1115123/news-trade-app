@@ -4,11 +4,11 @@ import { useNba, type RosterPlayer, type TeamGame, type TeamPageData } from '../
 import { openGame, openTeam } from '../lib/route'
 import { klTime } from '../lib/time'
 import { useNow } from '../lib/useNow'
-import { teamLogo } from '../lib/logos'
+import { sizedLogo, teamLogo } from '../lib/logos'
 import { supabase } from '../supabase'
 import type { Injuries, NewsItem, Standings } from '../types'
 import { BackBar } from './NbaGame'
-import { Headshot, Section, availability, returnLabel, useSnapshot } from './Nba'
+import { Headshot, Section, availability, returnLabel, useSnapshot } from '../components/nbaShared'
 import StoryList, { StorySkeleton } from '../components/StoryList'
 import { CountUp, EASE, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
 
@@ -74,7 +74,7 @@ function TeamHeader({ t, seat }: { t: TeamPageData; seat: { conf: string; seed: 
     <motion.div className="glass glass--hero team-hero" {...fadeUp}>
       <span className="hero-glow" style={{ background: `radial-gradient(circle at 18% 20%, ${c}88, transparent 55%), radial-gradient(circle at 90% 90%, ${t.alt ? t.alt + '44' : 'transparent'}, transparent 60%)` }} aria-hidden="true" />
       <div className="team-top">
-        <img className="team-logo team-logo--xl" src={t.logo ?? teamLogo(t.abbr)} alt="" width={84} height={84} />
+        <img className="team-logo team-logo--xl" src={sizedLogo(t.logo, 256) ?? teamLogo(t.abbr, 256)} alt="" width={84} height={84} />
         <div style={{ minWidth: 0 }}>
           <div className="kicker">{t.location}</div>
           <h1 className="team-name">{t.short}</h1>
@@ -180,7 +180,7 @@ function GameRows({ games }: { games: TeamGame[] }) {
               }}
             >
               <span className="muted small">{g.home ? 'vs' : '@'}</span>
-              <img className="team-logo" src={g.opp.logo ?? teamLogo(g.opp.abbr)} alt="" width={28} height={28} loading="lazy" />
+              <img className="team-logo" src={sizedLogo(g.opp.logo) ?? teamLogo(g.opp.abbr)} alt="" width={28} height={28} loading="lazy" />
               <b>{g.opp.name || g.opp.abbr}</b>
             </span>
             {g.state === 'post' ? (
@@ -273,7 +273,7 @@ function TeamNews({ t }: { t: TeamPageData }) {
     const word = t.short.replace(/[%_]/g, '')
     supabase
       .from('news_feed')
-      .select('id,category,source,title,url,summary,image_url,tags,published_at,also_sources')
+      .select('id,category,source,title,url,summary,tags,published_at,also_sources')
       .eq('category', 'nba')
       .or(`title.ilike.%${word}%,summary.ilike.%${word}%`)
       .order('published_at', { ascending: false })
