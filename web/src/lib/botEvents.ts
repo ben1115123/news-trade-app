@@ -248,6 +248,12 @@ export const SKIP_TEXT: Record<string, string> = {
   'IG HOLIDAY': 'IG holiday',
 }
 
+/** "v2" / "v3" from fields.strategy, or null. Same rule as the phone notification title (bot-push). */
+export const strategyTag = (a: BotAlert): string | null => {
+  const s = a.fields?.strategy
+  return typeof s === 'string' && /^v\d+$/.test(s) ? s : null
+}
+
 /** A skip-day line, with new codes in words. `labelled` drops the leading "v3 " when a label shows it. */
 export function skipText(a: BotAlert, labelled: boolean): string {
   let t = a.title.replaceAll('IG_HOLIDAY', 'IG holiday')

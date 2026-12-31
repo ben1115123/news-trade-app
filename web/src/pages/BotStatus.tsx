@@ -17,7 +17,7 @@ import { ago, klDateTime, klTime, num, until } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import { closedNote, fxClosed } from '../lib/marketHours'
 import { ageMinutes, freshnessLevel, healthIssues, healthProblems, useBot } from '../lib/useBot'
-import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, alertText, cleanText, clearedAt, conditionSubject, dayStep, eventType, fnum, fstr, isCleared, isHolidayNoise, isProblem, isTest, parseDailySummary, rOf, senderHealth, sideOf, skipText, type SenderHealth } from '../lib/botEvents'
+import { DAY_STEPS, SKIP_TEXT, TYPE_HEADING, alertText, cleanText, clearedAt, conditionSubject, dayStep, eventType, fnum, fstr, isCleared, isHolidayNoise, isProblem, isTest, parseDailySummary, rOf, senderHealth, sideOf, skipText, strategyTag, type SenderHealth } from '../lib/botEvents'
 import { FinishedCard, RedBanners, RunningCard } from './StrategyCards'
 import NotificationsCard from '../components/NotificationsCard'
 import { CountUp, EASE, Skeleton, fadeUp, itemVariants, listVariants, press, tick } from '../components/motion'
@@ -93,7 +93,7 @@ export function Loaded({ p, status, alerts, now, demo = false }: { p: StatusPayl
       ))}
       <Senders list={senderHealth(alerts, status, now)} now={now} />
       {!demo && <NotificationsCard />}
-      <Feed alerts={alerts} now={now} strategy={many && !v3 ? cur : null} names={many && !v3 ? Object.fromEntries(list.map((x) => [x.id, strategyName(x)])) : null} label={v3} />
+      <Feed alerts={alerts} now={now} strategy={many && !v3 ? cur : null} names={many && !v3 ? Object.fromEntries(list.map((x) => [x.id, strategyName(x)])) : null} label={v3 || !many} />
       {status && <Details p={p} s={cur} finished={finished} now={now} />}
     </>
   )
@@ -420,7 +420,7 @@ function Feed({ alerts, now, strategy, names, label }: { alerts: BotAlert[]; now
             </div>
             <motion.ul className="bot-msgs" variants={listVariants} initial="hidden" animate="show">
               {g.items.map((a) => (
-                <Message key={a.id} a={a} now={now} tag={names && !fstr(a, 'strategy') ? 'System' : null} clearedTime={cleared.get(a.id) ?? null} strategy={label ? fstr(a, 'strategy') : null} />
+                <Message key={a.id} a={a} now={now} tag={names && !fstr(a, 'strategy') ? 'System' : null} clearedTime={cleared.get(a.id) ?? null} strategy={label ? strategyTag(a) : null} />
               ))}
             </motion.ul>
           </div>

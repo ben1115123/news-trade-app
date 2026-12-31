@@ -148,6 +148,12 @@ export function decide(a: Alert): Push | null {
   return null
 }
 
+/** "v2: " in front when the message says which strategy it is about; otherwise the title as it is. */
+export function withStrategy(a: Pick<Alert, 'fields'>, title: string): string {
+  const s = a.fields?.strategy
+  return typeof s === 'string' && /^v\d+$/.test(s) ? `${s}: ${title}` : title
+}
+
 /** 23:00–07:00 Kuala Lumpur. */
 export function quietNow(now = new Date()): boolean {
   const h = (now.getUTCHours() + 8) % 24
@@ -211,7 +217,7 @@ Deno.serve(async (req: Request) => {
         if (!p.urgent && prefs.quiet && quiet) return false
         return true
       })
-      const r = await deliver(subs, { title: p.title, body: p.body, url: '/#/bot', tag: p.tag }, cfg)
+      const r = await deliver(subs, { title: withStrategy(a, p.title), body: p.body, url: '/#/bot', tag: p.tag }, cfg)
       console.log('[bot-push]', a.id, p.category, p.urgent ? 'urgent' : '', JSON.stringify(r))
       return json({ ok: true, pushed: r.delivered > 0, ...r })
     }
